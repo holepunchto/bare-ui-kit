@@ -255,6 +255,37 @@ bare_ui_kit_text_field_placeholder(js_env_t *env, js_callback_info_t *info) {
 }
 
 static js_value_t *
+bare_ui_kit_text_field_attributed_placeholder(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 2;
+  js_value_t *argv[2];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1 || argc == 2);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result = NULL;
+
+  @autoreleasepool {
+    UITextField *text_field = (__bridge UITextField *) handle;
+
+    if (argc == 1) {
+      result = bare_foundation_bridge(env, state->registry, text_field.attributedPlaceholder);
+    } else {
+      text_field.attributedPlaceholder = bare_foundation_to_object(env, state->registry, argv[1]);
+    }
+  }
+
+  return result;
+}
+
+static js_value_t *
 bare_ui_kit_text_field_font(js_env_t *env, js_callback_info_t *info) {
   int err;
 
