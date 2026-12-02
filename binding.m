@@ -151,6 +151,7 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("textFieldSelectedRange", bare_ui_kit_text_field_selected_range)
   V("textFieldText", bare_ui_kit_text_field_text)
   V("textFieldPlaceholder", bare_ui_kit_text_field_placeholder)
+  V("textFieldAttributedPlaceholder", bare_ui_kit_text_field_attributed_placeholder)
   V("textFieldFont", bare_ui_kit_text_field_font)
   V("textFieldTextColor", bare_ui_kit_text_field_text_color)
   V("textFieldTextAlignment", bare_ui_kit_text_field_text_alignment)

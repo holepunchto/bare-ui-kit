@@ -1,5 +1,6 @@
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 import UIKitView = require('./view')
+import UIKitAttributedString = require('./attributed-string')
 import UIKitColor = require('./color')
 import UIKitFont = require('./font')
 
@@ -9,6 +10,9 @@ interface UIKitTextField extends UIKitView<UIKitTextField.Events> {
 
   /** Text shown while the field is empty. */
   placeholder: string | null
+
+  get attributedPlaceholder(): UIKitAttributedString | null
+  set attributedPlaceholder(text: Wrapper | null)
 
   get font(): UIKitFont | null
   set font(font: Wrapper | null)

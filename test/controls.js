@@ -1,6 +1,14 @@
 const { test } = require('bare-tap')
 const Pointer = require('bare-pointer')
-const { ActivityIndicatorView, Label, Switch, TextField, TextView } = require('..')
+const {
+  ActivityIndicatorView,
+  AttributedString,
+  Color,
+  Label,
+  Switch,
+  TextField,
+  TextView
+} = require('..')
 const { open } = require('./helpers')
 
 test('toggles a switch', (t) => {
@@ -71,6 +79,21 @@ test('round trips the text of a field', (t) => {
 
   t.equal(field.placeholder, 'Name', 'placeholder')
   t.equal(field.text, 'Grüße 👋', 'text')
+})
+
+test('sets an attributed placeholder of a field', (t) => {
+  const field = new TextField()
+  const color = Color.systemRedColor
+
+  field.attributedPlaceholder = new AttributedString({
+    string: 'Name',
+    attributes: { foregroundColor: color }
+  })
+
+  const placeholder = field.attributedPlaceholder
+
+  t.equal(placeholder.string, 'Name', 'string')
+  t.ok(placeholder.attributesAt(0).foregroundColor === color, 'colour')
 })
 
 test('selects text in a field', (t) => {
