@@ -36,4 +36,4 @@ jobs:
           platform: ${{ matrix.platform }}
           arch: ${{ matrix.arch }}
           flags: --simulator --debug
-      # - run: npm test
+      - run: npm test
