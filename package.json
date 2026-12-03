@@ -57,7 +57,7 @@
     "bare-tap": "^1.1.0",
     "bare-ui-kit": "file:.",
     "cmake-bare": "^1.18.0",
-    "cmake-fetch": "^1.5.5",
+    "cmake-fetch": "^1.6.0",
     "cmake-prelude": "^0.1.11",
     "lunte": "^1.8.0",
     "prettier": "^3.4.1",
