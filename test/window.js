@@ -1,7 +1,6 @@
 const { test } = require('bare-tap')
-const { afterAnimationFrame } = require('bare-animation-frame')
 const { Scene, Screen, View, ViewController, Window } = require('..')
-const { open } = require('./helpers')
+const { open, afterAnimationFrame } = require('./helpers')
 
 test('fills its scene', (t) => {
   const { window } = open(t)

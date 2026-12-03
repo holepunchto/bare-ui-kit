@@ -1,7 +1,6 @@
 const { test } = require('bare-tap')
-const Pointer = require('bare-pointer')
 const { ScrollView } = require('..')
-const { open } = require('./helpers')
+const { open, Pointer } = require('./helpers')
 
 function scroll(t) {
   const { controller } = open(t)

@@ -1,8 +1,7 @@
 const { test } = require('bare-tap')
 const DisplayLink = require('bare-core-animation/display-link')
 const RunLoop = require('bare-foundation/run-loop')
-const { afterAnimationFrame } = require('bare-animation-frame')
-const { open } = require('./helpers')
+const { open, afterAnimationFrame } = require('./helpers')
 
 test('waits for a frame to be displayed', async (t) => {
   open(t)

@@ -1,8 +1,6 @@
 const { test } = require('bare-tap')
-const { afterAnimationFrame } = require('bare-animation-frame')
-const Pointer = require('bare-pointer')
 const { Color, View } = require('..')
-const { open } = require('./helpers')
+const { open, Pointer, afterAnimationFrame } = require('./helpers')
 
 test('sets the frame and bounds', (t) => {
   const view = new View({ x: 10, y: 20, width: 30, height: 40 })

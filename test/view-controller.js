@@ -1,7 +1,6 @@
 const { test } = require('bare-tap')
-const { afterAnimationFrame } = require('bare-animation-frame')
 const { View, ViewController } = require('..')
-const { open } = require('./helpers')
+const { open, afterAnimationFrame } = require('./helpers')
 
 test('keeps its view', (t) => {
   const controller = new ViewController()

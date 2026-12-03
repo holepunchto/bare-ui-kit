@@ -1,5 +1,4 @@
 const { test } = require('bare-tap')
-const Pointer = require('bare-pointer')
 const {
   ActivityIndicatorView,
   AttributedString,
@@ -9,7 +8,7 @@ const {
   TextField,
   TextView
 } = require('..')
-const { open } = require('./helpers')
+const { open, Pointer } = require('./helpers')
 
 test('toggles a switch', (t) => {
   const control = new Switch()
