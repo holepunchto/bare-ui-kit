@@ -13,6 +13,7 @@ add_bare_module(
   bare_ui_kit
   SOURCES
     binding.m
+    lib/worklet.m
   LINK
     "-framework UIKit"
 )
@@ -46,4 +47,33 @@ set_target_properties(
   bare_runtime_executable
   PROPERTIES
   OUTPUT_NAME bare
+)
+
+# The app extension program. It knows no extension point: the principal class
+# of a point ships with the feature that owns it and links into this program.
+# It links the same engine and exports as the app runtime so the app's addons
+# bind to it, and resolves their frameworks through the containing app's
+# `Frameworks` directory instead of shipping copies of its own. The rpath
+# assumes the executable sits at the root of the .appex.
+add_executable_target(
+  bare_extension
+  SOURCES
+    lib/extension.m
+    lib/worklet.m
+  LINK
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
+    bare::exports
+    rlimit::static
+    "-framework Foundation"
+  RPATH
+    ../../Frameworks
+  DESTINATION ${target}
+  OUTPUT_DIRECTORY bin
+  EXPORT OFF
+)
+
+set_target_properties(
+  bare_extension_executable
+  PROPERTIES
+  OUTPUT_NAME bare-extension
 )

@@ -27,6 +27,7 @@
 #import "lib/view.h"
 #import "lib/view-controller.h"
 #import "lib/window.h"
+#import "lib/worklet.h"
 
 static js_value_t *
 bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
@@ -415,6 +416,10 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("windowKeyWindow", bare_ui_kit_window_key_window)
   V("windowMakeKeyWindow", bare_ui_kit_window_make_key_window)
   V("windowMakeKeyAndVisible", bare_ui_kit_window_make_key_and_visible)
+
+  V("workletTrigger", bare_ui_kit_worklet_trigger)
+  V("workletFinish", bare_ui_kit_worklet_finish)
+  V("workletStoragePath", bare_ui_kit_worklet_storage_path)
 #undef R
 #undef V
 #undef T
