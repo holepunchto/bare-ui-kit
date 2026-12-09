@@ -1,10 +1,10 @@
-import EventEmitter from 'bare-events'
-import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
+import { tag, handle, Handle } from 'bare-foundation-registry'
 
 /** A button in an alert, as a `UIAlertAction`. */
-interface UIKitAlertAction extends EventEmitter<UIKitAlertAction.Events> {
+interface UIKitAlertAction {
   readonly title: string | null
 
+  /** A `Style` constant. */
   readonly style: number
 
   readonly [tag]: number
@@ -13,20 +13,19 @@ interface UIKitAlertAction extends EventEmitter<UIKitAlertAction.Events> {
 }
 
 declare class UIKitAlertAction {
-  /** `style` is a `STYLE` constant and defaults to `STYLE.DEFAULT`. */
-  constructor(opts?: { title?: string; style?: number })
+  protected constructor()
 
-  static readonly STYLE: {
-    readonly DEFAULT: number
-    readonly CANCEL: number
-    readonly DESTRUCTIVE: number
-  }
-}
+  /** `actionWithTitle:style:handler:`. `handler` is called when the button is pressed. */
+  static actionWithTitle(
+    title: string | null,
+    style: number,
+    handler: ((action: UIKitAlertAction) => void) | null
+  ): UIKitAlertAction
 
-declare namespace UIKitAlertAction {
-  export interface Events {
-    /** The button was pressed. */
-    selected: []
+  static readonly Style: {
+    readonly Default: number
+    readonly Cancel: number
+    readonly Destructive: number
   }
 }
 

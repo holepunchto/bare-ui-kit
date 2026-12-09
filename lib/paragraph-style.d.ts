@@ -1,12 +1,12 @@
-import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
+import { tag, handle, Handle } from 'bare-foundation-registry'
 
-/** How paragraphs in an attributed string are laid out, as an `NSMutableParagraphStyle`. */
+/** How paragraphs in an attributed string are laid out, as an `NSParagraphStyle`. */
 interface UIKitParagraphStyle {
-  /** A `UIKitLabel.TEXT_ALIGNMENT` constant. */
-  alignment: number
+  /** A `TextAlignment` constant. */
+  readonly alignment: number
 
-  /** A `UIKitLabel.LINE_BREAK_MODE` constant. */
-  lineBreakMode: number
+  /** A `LineBreakMode` constant. */
+  readonly lineBreakMode: number
 
   readonly [tag]: number
 

@@ -7,11 +7,11 @@ interface UIKitImage {
 
   readonly scale: number
 
-  /** Whether the image is drawn as is or tinted, as a `RENDERING_MODE` constant. */
+  /** Whether the image is drawn as is or tinted, as a `RenderingMode` constant. */
   readonly renderingMode: number
 
   /** The same image with another rendering mode. */
-  withRenderingMode(renderingMode: number): UIKitImage
+  imageWithRenderingMode(renderingMode: number): UIKitImage
 
   readonly [tag]: number
 
@@ -22,15 +22,15 @@ declare class UIKitImage {
   protected constructor()
 
   /** Load an image file, or return `null` if it cannot be read. */
-  static withContentsOfFile(path: string): UIKitImage | null
+  static imageWithContentsOfFile(path: string): UIKitImage | null
 
   /** An image from the app bundle, or `null` if there is none by that name. */
-  static named(name: string): UIKitImage | null
+  static imageNamed(name: string): UIKitImage | null
 
-  static readonly RENDERING_MODE: {
-    readonly AUTOMATIC: number
-    readonly ALWAYS_ORIGINAL: number
-    readonly ALWAYS_TEMPLATE: number
+  static readonly RenderingMode: {
+    readonly Automatic: number
+    readonly AlwaysOriginal: number
+    readonly AlwaysTemplate: number
   }
 }
 

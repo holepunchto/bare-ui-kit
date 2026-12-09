@@ -89,24 +89,28 @@ static js_value_t *
 bare_ui_kit_bezier_path_add_arc(js_env_t *env, js_callback_info_t *info) {
   int err;
 
-  size_t argc = 6;
-  js_value_t *argv[6];
+  size_t argc = 7;
+  js_value_t *argv[7];
 
   bare_ui_kit_state_t *state;
   err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  assert(argc == 6);
+  assert(argc == 7);
 
   void *handle;
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
+  static const char *names[5] = {"x", "y", "radius", "startAngle", "endAngle"};
+
   double values[5];
 
   for (int i = 0; i < 5; i++) {
-    err = js_get_value_double(env, argv[i + 1], &values[i]);
-    assert(err == 0);
+    if (!bare_ui_kit__read_double(env, argv[i + 1], names[i], &values[i])) return NULL;
   }
+
+  bool clockwise;
+  if (!bare_ui_kit__read_bool(env, argv[6], "clockwise", &clockwise)) return NULL;
 
   @autoreleasepool {
     UIBezierPath *path = (__bridge UIBezierPath *) handle;
@@ -115,7 +119,7 @@ bare_ui_kit_bezier_path_add_arc(js_env_t *env, js_callback_info_t *info) {
                     radius:values[2]
                 startAngle:values[3]
                   endAngle:values[4]
-                 clockwise:YES];
+                 clockwise:clockwise];
   }
 
   return NULL;

@@ -9,11 +9,17 @@ interface UIKitViewController<
   get view(): UIKitView | null
   set view(view: Wrapper | null)
 
-  /** Show `controller` over this one. */
-  present(controller: Wrapper, animated?: boolean): this
+  readonly presentedViewController: UIKitViewController | null
+
+  /** Show `viewControllerToPresent` over this one. */
+  presentViewController(
+    viewControllerToPresent: Wrapper,
+    animated: boolean,
+    completion: (() => void) | null
+  ): this
 
   /** Close the controller this one presented, or this one if it was presented. */
-  dismiss(animated?: boolean): this
+  dismissViewControllerAnimated(animated: boolean, completion: (() => void) | null): this
 
   readonly [tag]: number
 
@@ -29,8 +35,8 @@ declare class UIKitViewController<
 declare namespace UIKitViewController {
   export interface Events {
     /** The view was laid out, for example because the window changed size. */
-    didLayoutSubviews: []
-    safeAreaInsetsDidChange: []
+    viewDidLayoutSubviews: []
+    viewSafeAreaInsetsDidChange: []
   }
 }
 

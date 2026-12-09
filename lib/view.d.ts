@@ -2,6 +2,10 @@ import EventEmitter from 'bare-events'
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 import UIKitColor = require('./color')
 import UIKitWindow = require('./window')
+import UIKitEvent = require('./event')
+import UIKitTouch = require('./touch')
+import UIKitTraitChangeRegistration = require('./trait-change-registration')
+import UIKitTraitCollection = require('./trait-collection')
 
 /**
  * The base of every view, as a `UIView`. Views that are added to a view are kept alive by it, so
@@ -12,18 +16,18 @@ interface UIKitView<
 > extends EventEmitter<M> {
   /** The position and size of the view in its superview. Missing fields are 0. */
   get frame(): UIKitView.Rect
-  set frame(frame: Partial<UIKitView.Rect>)
+  set frame(frame: UIKitView.Rect)
 
   /** The position and size of the view in its own coordinates. Missing fields are 0. */
   get bounds(): UIKitView.Rect
-  set bounds(bounds: Partial<UIKitView.Rect>)
+  set bounds(bounds: UIKitView.Rect)
 
   hidden: boolean
 
   /** How opaque the view is, from 0 to 1. */
   alpha: number
 
-  /** How the content is fitted to the view, as a `CONTENT_MODE` constant. */
+  /** How the content is fitted to the view, as a `ContentMode` constant. */
   contentMode: number
 
   clipsToBounds: boolean
@@ -62,16 +66,16 @@ interface UIKitView<
   setNeedsDisplay(): this
 
   /**
-   * Stop editing anywhere inside the view, which hides the keyboard. With `force`, the default,
-   * editing stops even if a field asks to keep it. Returns whether editing stopped.
+   * Stop editing anywhere inside the view, which hides the keyboard. With `force`, editing stops
+   * even if a field asks to keep it. Returns whether editing stopped.
    */
-  endEditing(force?: boolean): boolean
+  endEditing(force: boolean): boolean
 
   /** Convert a point in the view to the coordinates of `view`, or of the window when `null`. */
-  convertPointToView(x: number, y: number, view?: UIKitView | null): { x: number; y: number }
+  convertPointToView(x: number, y: number, view: Wrapper | null): { x: number; y: number }
 
   /** Convert a point in `view`, or in the window when `null`, to the coordinates of the view. */
-  convertPointFromView(x: number, y: number, view?: UIKitView | null): { x: number; y: number }
+  convertPointFromView(x: number, y: number, view: Wrapper | null): { x: number; y: number }
 
   /** The size the view would like to be, within `width` by `height`. */
   sizeThatFits(width: number, height: number): { width: number; height: number }
@@ -86,13 +90,23 @@ interface UIKitView<
   resignFirstResponder(): boolean
 
   /** Whether the view has the keyboard focus. */
-  readonly firstResponder: boolean
+  readonly isFirstResponder: boolean
 
-  /** Force light or dark mode for the view, as a `USER_INTERFACE_STYLE` constant. */
+  /** Force light or dark mode for the view, as a `UserInterfaceStyle` constant. */
   overrideUserInterfaceStyle: number
 
-  /** Whether the view is drawn in light or dark mode, as a `USER_INTERFACE_STYLE` constant. */
-  readonly userInterfaceStyle: number
+  readonly traitCollection: UIKitTraitCollection
+
+  /**
+   * `registerForTraitChanges:withHandler:`, from iOS 17. A trait is named by its class, such as
+   * `'UITraitUserInterfaceStyle'`.
+   */
+  registerForTraitChangesWithHandler(
+    traits: string[],
+    handler: (view: UIKitView, previous: UIKitTraitCollection) => void
+  ): UIKitTraitChangeRegistration
+
+  unregisterForTraitChanges(registration: UIKitTraitChangeRegistration): this
 
   readonly [tag]: number
 
@@ -100,29 +114,26 @@ interface UIKitView<
 }
 
 declare class UIKitView<M extends Record<keyof M, unknown[]> = UIKitView.Events> {
-  /** Create a view with `frame`. Missing fields are 0. */
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
 
-  static readonly USER_INTERFACE_STYLE: {
-    readonly UNSPECIFIED: number
-    readonly LIGHT: number
-    readonly DARK: number
-  }
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
 
-  static readonly CONTENT_MODE: {
-    readonly SCALE_TO_FILL: number
-    readonly SCALE_ASPECT_FIT: number
-    readonly SCALE_ASPECT_FILL: number
-    readonly REDRAW: number
-    readonly CENTER: number
-    readonly TOP: number
-    readonly BOTTOM: number
-    readonly LEFT: number
-    readonly RIGHT: number
-    readonly TOP_LEFT: number
-    readonly TOP_RIGHT: number
-    readonly BOTTOM_LEFT: number
-    readonly BOTTOM_RIGHT: number
+  static readonly ContentMode: {
+    readonly ScaleToFill: number
+    readonly ScaleAspectFit: number
+    readonly ScaleAspectFill: number
+    readonly Redraw: number
+    readonly Center: number
+    readonly Top: number
+    readonly Bottom: number
+    readonly Left: number
+    readonly Right: number
+    readonly TopLeft: number
+    readonly TopRight: number
+    readonly BottomLeft: number
+    readonly BottomRight: number
   }
 }
 
@@ -141,21 +152,11 @@ declare namespace UIKitView {
     right: number
   }
 
-  /** A touch. `pointerId` tells fingers apart. */
-  export interface Touch {
-    x: number
-    y: number
-    pointerId: number
-  }
-
   export interface Events {
-    touchesBegan: [touch: Touch]
-    touchesMoved: [touch: Touch]
-    touchesEnded: [touch: Touch]
-    touchesCancelled: [touch: Touch]
-
-    /** A trait changed, such as light or dark mode. */
-    traitChange: []
+    touchesBegan: [touches: UIKitTouch[], event: UIKitEvent]
+    touchesMoved: [touches: UIKitTouch[], event: UIKitEvent]
+    touchesEnded: [touches: UIKitTouch[], event: UIKitEvent]
+    touchesCancelled: [touches: UIKitTouch[], event: UIKitEvent]
   }
 }
 

@@ -12,7 +12,7 @@ test('waits for a frame to be displayed', async (t) => {
   let ticks = 0
 
   link.on('tick', () => ticks++)
-  link.addToRunLoop(RunLoop.main, RunLoop.MODE.COMMON)
+  link.addToRunLoop(RunLoop.mainRunLoop, RunLoop.Mode.Common)
 
   await afterAnimationFrame()
 

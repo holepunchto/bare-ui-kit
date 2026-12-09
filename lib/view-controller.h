@@ -96,6 +96,45 @@ static js_value_t *
 bare_ui_kit_view_controller_present(js_env_t *env, js_callback_info_t *info) {
   int err;
 
+  size_t argc = 4;
+  js_value_t *argv[4];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 4);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  id presented;
+  if (!bare_ui_kit__read_object(env, state, argv[1], "viewControllerToPresent", [UIViewController class], &presented)) return NULL;
+
+  bool animated;
+  if (!bare_ui_kit__read_bool(env, argv[2], "animated", &animated)) return NULL;
+
+  js_ref_t *completion;
+  if (!bare_ui_kit__read_completion(env, argv[3], "completion", &completion)) return NULL;
+
+  @autoreleasepool {
+    UIViewController *controller = (__bridge UIViewController *) handle;
+
+    [controller presentViewController:presented
+                             animated:animated
+                           completion:^{
+                             bare_ui_kit__complete(env, completion, 0, ^(js_value_t *argv[]) {
+                                                                    });
+                           }];
+  }
+
+  return NULL;
+}
+
+static js_value_t *
+bare_ui_kit_view_controller_dismiss(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
   size_t argc = 3;
   js_value_t *argv[3];
 
@@ -108,46 +147,20 @@ bare_ui_kit_view_controller_present(js_env_t *env, js_callback_info_t *info) {
   void *handle;
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
-  void *presented;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "presented", &presented) < 0) return NULL;
-
-  bool animated;
-  if (!bare_ui_kit__read_bool(env, argv[2], "animated", &animated)) return NULL;
-
-  @autoreleasepool {
-    UIViewController *controller = (__bridge UIViewController *) handle;
-
-    [controller presentViewController:(__bridge UIViewController *) presented
-                             animated:animated
-                           completion:nil];
-  }
-
-  return NULL;
-}
-
-static js_value_t *
-bare_ui_kit_view_controller_dismiss(js_env_t *env, js_callback_info_t *info) {
-  int err;
-
-  size_t argc = 2;
-  js_value_t *argv[2];
-
-  bare_ui_kit_state_t *state;
-  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
-  assert(err == 0);
-
-  assert(argc == 2);
-
-  void *handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
-
   bool animated;
   if (!bare_ui_kit__read_bool(env, argv[1], "animated", &animated)) return NULL;
 
+  js_ref_t *completion;
+  if (!bare_ui_kit__read_completion(env, argv[2], "completion", &completion)) return NULL;
+
   @autoreleasepool {
     UIViewController *controller = (__bridge UIViewController *) handle;
 
-    [controller dismissViewControllerAnimated:animated completion:nil];
+    [controller dismissViewControllerAnimated:animated
+                                   completion:^{
+                                     bare_ui_kit__complete(env, completion, 0, ^(js_value_t *argv[]) {
+                                                                            });
+                                   }];
   }
 
   return NULL;
@@ -177,8 +190,38 @@ bare_ui_kit_view_controller_view(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, view_controller.view);
     } else {
-      view_controller.view = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "view", [UIView class], &value)) return NULL;
+
+      view_controller.view = value;
     }
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_view_controller_presented_view_controller(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    UIViewController *object = (__bridge UIViewController *) handle;
+
+    result = bare_foundation_bridge(env, state->registry, object.presentedViewController);
   }
 
   return result;

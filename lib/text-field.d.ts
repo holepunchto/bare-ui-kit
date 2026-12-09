@@ -1,8 +1,10 @@
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 import UIKitView = require('./view')
-import UIKitAttributedString = require('./attributed-string')
+import FoundationAttributedString = require('bare-foundation/attributed-string')
 import UIKitColor = require('./color')
 import UIKitFont = require('./font')
+import UIKitTextPosition = require('./text-position')
+import UIKitTextRange = require('./text-range')
 
 /** A single line of editable text, as a `UITextField`. */
 interface UIKitTextField extends UIKitView<UIKitTextField.Events> {
@@ -11,7 +13,7 @@ interface UIKitTextField extends UIKitView<UIKitTextField.Events> {
   /** Text shown while the field is empty. */
   placeholder: string | null
 
-  get attributedPlaceholder(): UIKitAttributedString | null
+  get attributedPlaceholder(): FoundationAttributedString | null
   set attributedPlaceholder(text: Wrapper | null)
 
   get font(): UIKitFont | null
@@ -20,24 +22,48 @@ interface UIKitTextField extends UIKitView<UIKitTextField.Events> {
   get textColor(): UIKitColor | null
   set textColor(color: Wrapper | null)
 
-  /** A `UIKitLabel.TEXT_ALIGNMENT` constant. */
+  /** A `TextAlignment` constant. */
   textAlignment: number
 
-  /** A `UIKitTextField.KEYBOARD_TYPE` constant. */
+  /** A `KeyboardType` constant. */
   keyboardType: number
 
-  /** A `UIKitTextField.RETURN_KEY_TYPE` constant. */
+  /** A `ReturnKeyType` constant. */
   returnKeyType: number
 
-  /** A `UIKitTextField.TEXT_AUTOCAPITALIZATION_TYPE` constant. */
+  /** A `TextAutocapitalizationType` constant. */
   autocapitalizationType: number
 
-  /** A `UIKitTextField.TEXT_AUTOCORRECTION_TYPE` constant. */
+  /** A `TextAutocorrectionType` constant. */
   autocorrectionType: number
 
-  /** The selected range, as UTF-16 offsets. With nothing selected, `length` is 0. */
-  get selectedRange(): { location: number; length: number }
-  set selectedRange(range: { location?: number; length?: number })
+  /**
+   * `textField:shouldChangeCharactersInRange:replacementString:`. Whether the `length` characters
+   * at `location` may be replaced by `string`.
+   */
+  shouldChangeCharactersInRange:
+    ((location: number, length: number, string: string) => boolean) | null
+
+  /** `textFieldShouldReturn:`. Whether the field handles the return key. */
+  shouldReturn: (() => boolean) | null
+
+  get selectedTextRange(): UIKitTextRange | null
+  set selectedTextRange(range: Wrapper | null)
+
+  readonly beginningOfDocument: UIKitTextPosition
+
+  readonly endOfDocument: UIKitTextPosition
+
+  /** `offsetFromPosition:toPosition:`, in UTF-16 code units. */
+  offsetFromPosition(from: UIKitTextPosition, toPosition: UIKitTextPosition): number
+
+  /** `positionFromPosition:offset:`, or `null` if the offset is out of range. */
+  positionFromPositionOffset(position: UIKitTextPosition, offset: number): UIKitTextPosition | null
+
+  textRangeFromPosition(
+    fromPosition: UIKitTextPosition,
+    toPosition: UIKitTextPosition
+  ): UIKitTextRange | null
 
   /** Whether the text is hidden, as for a password. */
   secureTextEntry: boolean
@@ -46,61 +72,21 @@ interface UIKitTextField extends UIKitView<UIKitTextField.Events> {
 }
 
 declare class UIKitTextField {
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
 
-  static readonly KEYBOARD_TYPE: {
-    readonly DEFAULT: number
-    readonly NUMBER_PAD: number
-    readonly DECIMAL_PAD: number
-    readonly NUMBERS_AND_PUNCTUATION: number
-    readonly EMAIL_ADDRESS: number
-    readonly PHONE_PAD: number
-    readonly URL: number
-  }
-
-  static readonly RETURN_KEY_TYPE: {
-    readonly DEFAULT: number
-    readonly DONE: number
-    readonly GO: number
-    readonly NEXT: number
-    readonly SEARCH: number
-    readonly SEND: number
-  }
-
-  static readonly TEXT_AUTOCAPITALIZATION_TYPE: {
-    readonly NONE: number
-    readonly WORDS: number
-    readonly SENTENCES: number
-    readonly ALL_CHARACTERS: number
-  }
-
-  static readonly TEXT_AUTOCORRECTION_TYPE: {
-    readonly DEFAULT: number
-    readonly NO: number
-    readonly YES: number
-  }
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
 }
 
 declare namespace UIKitTextField {
-  export interface Edit {
-    location: number
-    length: number
-    string: string
-  }
-
   export interface Events {
     didBeginEditing: []
     didEndEditing: []
 
     /** The text changed. */
-    didChange: []
+    change: []
     didChangeSelection: []
-
-    /** The `length` characters at `location` are about to be replaced by `string`. */
-    shouldChangeCharacters: [edit: Edit]
-
-    /** The user pressed the return key. */
-    shouldReturn: []
   }
 }
 

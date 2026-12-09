@@ -4,8 +4,8 @@ import UIKitColor = require('./color')
 
 /** A spinning busy indicator, as a `UIActivityIndicatorView`. */
 interface UIKitActivityIndicatorView extends UIKitView {
-  /** The size of the indicator, as a `STYLE` constant. */
-  style: number
+  /** The size of the indicator, as a `Style` constant. */
+  activityIndicatorViewStyle: number
 
   get color(): UIKitColor | null
   set color(color: Wrapper | null)
@@ -14,15 +14,23 @@ interface UIKitActivityIndicatorView extends UIKitView {
   hidesWhenStopped: boolean
 
   /** Whether the indicator is spinning. */
-  animating: boolean
+  readonly animating: boolean
+
+  startAnimating(): this
+
+  stopAnimating(): this
 }
 
 declare class UIKitActivityIndicatorView {
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
 
-  static readonly STYLE: {
-    readonly MEDIUM: number
-    readonly LARGE: number
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
+
+  static readonly Style: {
+    readonly Medium: number
+    readonly Large: number
   }
 }
 

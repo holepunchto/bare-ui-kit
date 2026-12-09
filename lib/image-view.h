@@ -67,7 +67,10 @@ bare_ui_kit_image_view_image(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, view.image);
     } else {
-      view.image = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "image", [UIImage class], &value)) return NULL;
+
+      view.image = value;
     }
   }
 

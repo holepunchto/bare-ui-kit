@@ -2,10 +2,13 @@ import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 
 /** A colour, as a `UIColor`. System colours follow light and dark mode. */
 interface UIKitColor {
-  /** The components of the colour. A colour that has none, such as a pattern, reports zeroes. */
-  readonly components: { red: number; green: number; blue: number; alpha: number }
+  /**
+   * `getRed:green:blue:alpha:`. The components of the colour, or `null` if it cannot be converted
+   * to them, such as a pattern.
+   */
+  getRed(): { red: number; green: number; blue: number; alpha: number } | null
 
-  withAlphaComponent(alpha: number): UIKitColor
+  colorWithAlphaComponent(alpha: number): UIKitColor
 
   readonly [tag]: number
 
@@ -16,11 +19,16 @@ declare class UIKitColor {
   protected constructor()
 
   /** A colour from components between 0 and 1. */
-  static rgb(red: number, green: number, blue: number, alpha?: number): UIKitColor
+  static colorWithRed(red: number, green: number, blue: number, alpha: number): UIKitColor
 
-  static hsb(hue: number, saturation: number, brightness: number, alpha?: number): UIKitColor
+  static colorWithHue(
+    hue: number,
+    saturation: number,
+    brightness: number,
+    alpha: number
+  ): UIKitColor
 
-  static white(white: number, alpha?: number): UIKitColor
+  static colorWithWhite(white: number, alpha: number): UIKitColor
 
   static readonly blackColor: UIKitColor
 

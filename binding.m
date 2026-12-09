@@ -5,27 +5,31 @@
 
 #import <UIKit/UIKit.h>
 
+#import "lib/activity-indicator-view.h"
 #import "lib/alert-controller.h"
-#import "lib/attributed-string.h"
+#import "lib/application.h"
+#import "lib/bezier-path.h"
 #import "lib/color.h"
-#import "lib/font.h"
+#import "lib/event.h"
 #import "lib/font-descriptor.h"
 #import "lib/font-metrics.h"
-#import "lib/image.h"
+#import "lib/font.h"
 #import "lib/image-view.h"
-#import "lib/bezier-path.h"
+#import "lib/image.h"
 #import "lib/label.h"
 #import "lib/paragraph-style.h"
 #import "lib/pasteboard.h"
 #import "lib/scene.h"
 #import "lib/screen.h"
 #import "lib/scroll-view.h"
-#import "lib/activity-indicator-view.h"
 #import "lib/switch.h"
 #import "lib/text-field.h"
+#import "lib/text-range.h"
 #import "lib/text-view.h"
-#import "lib/view.h"
+#import "lib/touch.h"
+#import "lib/trait-collection.h"
 #import "lib/view-controller.h"
+#import "lib/view.h"
 #import "lib/window.h"
 
 static js_value_t *
@@ -69,22 +73,27 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   R("handle", bare_foundation_handle)
   R("adopt", bare_foundation_adopt)
 
+  V("traitCollectionUserInterfaceStyle", bare_ui_kit_trait_collection_user_interface_style)
+  V("traitCollectionPreferredContentSizeCategory", bare_ui_kit_trait_collection_preferred_content_size_category)
+  V("traitCollectionDisplayScale", bare_ui_kit_trait_collection_display_scale)
+  V("touchLocationInView", bare_ui_kit_touch_location_in_view)
+  V("touchPreviousLocationInView", bare_ui_kit_touch_previous_location_in_view)
+  V("touchPhase", bare_ui_kit_touch_phase)
+  V("touchTapCount", bare_ui_kit_touch_tap_count)
+  V("touchTimestamp", bare_ui_kit_touch_timestamp)
+  V("touchType", bare_ui_kit_touch_type)
+  V("touchView", bare_ui_kit_touch_view)
+  V("touchWindow", bare_ui_kit_touch_window)
+  V("eventType", bare_ui_kit_event_type)
+  V("eventTimestamp", bare_ui_kit_event_timestamp)
+  V("eventAllTouches", bare_ui_kit_event_all_touches)
+
   V("colorSystem", bare_ui_kit_color_system)
   V("colorRGB", bare_ui_kit_color_rgb)
   V("colorHSB", bare_ui_kit_color_hsb)
   V("colorWhite", bare_ui_kit_color_white)
   V("colorWithAlphaComponent", bare_ui_kit_color_with_alpha_component)
-  T(
-    "colorComponentsInto",
-    bare_ui_kit_color_components_into,
-    &((js_callback_signature_t){
-      .version = 0,
-      .result = js_undefined,
-      .args_len = 4,
-      .args = (int[]){js_object, js_int32, js_object, js_uint32},
-    }),
-    bare_ui_kit_color_components_into_typed
-  )
+  V("colorGetRedInto", bare_ui_kit_color_get_red_into)
 
   V("fontSystemFont", bare_ui_kit_font_system_font)
   V("fontBoldSystemFont", bare_ui_kit_font_bold_system_font)
@@ -106,12 +115,6 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("fontDescriptorWithSymbolicTraits", bare_ui_kit_font_descriptor_with_symbolic_traits)
   V("fontDescriptorWithFamily", bare_ui_kit_font_descriptor_with_family)
 
-  V("attributedStringInit", bare_ui_kit_attributed_string_init)
-  V("attributedStringString", bare_ui_kit_attributed_string_string)
-  V("attributedStringLength", bare_ui_kit_attributed_string_length)
-  V("attributedStringAttributesAt", bare_ui_kit_attributed_string_attributes_at)
-  V("attributedStringAppend", bare_ui_kit_attributed_string_append)
-  V("attributedStringAppendString", bare_ui_kit_attributed_string_append_string)
 
   V("paragraphStyleInit", bare_ui_kit_paragraph_style_init)
   V("paragraphStyleAlignment", bare_ui_kit_paragraph_style_alignment)
@@ -122,11 +125,11 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   T(
     "imageSizeInto",
     bare_ui_kit_image_size_into,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 4,
-      .args = (int[]){js_object, js_int32, js_object, js_uint32},
+      .args = (int[]) {js_object, js_int32, js_object, js_uint32},
     }),
     bare_ui_kit_image_size_into_typed
   )
@@ -142,13 +145,23 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("activityIndicatorViewColor", bare_ui_kit_activity_indicator_view_color)
   V("activityIndicatorViewHidesWhenStopped", bare_ui_kit_activity_indicator_view_hides_when_stopped)
   V("activityIndicatorViewAnimating", bare_ui_kit_activity_indicator_view_animating)
+  V("activityIndicatorViewStartAnimating", bare_ui_kit_activity_indicator_view_start_animating)
+  V("activityIndicatorViewStopAnimating", bare_ui_kit_activity_indicator_view_stop_animating)
 
   V("switchInit", bare_ui_kit_switch_init)
   V("switchOn", bare_ui_kit_switch_on)
   V("switchEnabled", bare_ui_kit_switch_enabled)
 
   V("textFieldInit", bare_ui_kit_text_field_init)
-  V("textFieldSelectedRange", bare_ui_kit_text_field_selected_range)
+  V("textFieldSelectedTextRange", bare_ui_kit_text_field_selected_text_range)
+  V("textFieldBeginningOfDocument", bare_ui_kit_text_field_beginning_of_document)
+  V("textFieldEndOfDocument", bare_ui_kit_text_field_end_of_document)
+  V("textFieldOffsetFromPosition", bare_ui_kit_text_field_offset_from_position)
+  V("textFieldPositionFromPosition", bare_ui_kit_text_field_position_from_position)
+  V("textFieldTextRangeFromPosition", bare_ui_kit_text_field_text_range_from_position)
+  V("textRangeStart", bare_ui_kit_text_range_start)
+  V("textRangeEnd", bare_ui_kit_text_range_end)
+  V("textRangeEmpty", bare_ui_kit_text_range_empty)
   V("textFieldText", bare_ui_kit_text_field_text)
   V("textFieldPlaceholder", bare_ui_kit_text_field_placeholder)
   V("textFieldAttributedPlaceholder", bare_ui_kit_text_field_attributed_placeholder)
@@ -190,33 +203,33 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   T(
     "labelTextAlignment",
     bare_ui_kit_label_text_alignment,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_int32},
+      .args = (int[]) {js_object, js_int32, js_int32},
     }),
     bare_ui_kit_label_text_alignment_typed
   )
   T(
     "labelNumberOfLines",
     bare_ui_kit_label_number_of_lines,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_int32},
+      .args = (int[]) {js_object, js_int32, js_int32},
     }),
     bare_ui_kit_label_number_of_lines_typed
   )
   T(
     "labelLineBreakMode",
     bare_ui_kit_label_line_break_mode,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_int32},
+      .args = (int[]) {js_object, js_int32, js_int32},
     }),
     bare_ui_kit_label_line_break_mode_typed
   )
@@ -245,19 +258,21 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("pasteboardNumberOfItems", bare_ui_kit_pasteboard_number_of_items)
   V("pasteboardChangeCount", bare_ui_kit_pasteboard_change_count)
 
-  V("sceneConnected", bare_ui_kit_scene_connected)
-  V("sceneScreen", bare_ui_kit_scene_screen)
+  V("sceneIsWindowScene", bare_ui_kit_scene_is_window_scene)
+  V("windowSceneScreen", bare_ui_kit_window_scene_screen)
+  V("applicationSharedApplication", bare_ui_kit_application_shared_application)
+  V("applicationConnectedScenes", bare_ui_kit_application_connected_scenes)
   V("sceneActivationState", bare_ui_kit_scene_activation_state)
 
   V("screenMainScreen", bare_ui_kit_screen_main_screen)
   T(
     "screenBoundsInto",
     bare_ui_kit_screen_bounds_into,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 4,
-      .args = (int[]){js_object, js_int32, js_object, js_uint32},
+      .args = (int[]) {js_object, js_int32, js_object, js_uint32},
     }),
     bare_ui_kit_screen_bounds_into_typed
   )
@@ -283,106 +298,108 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   T(
     "viewFrame",
     bare_ui_kit_view_frame,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 6,
-      .args = (int[]){js_object, js_int32, js_float64, js_float64, js_float64, js_float64},
+      .args = (int[]) {js_object, js_int32, js_float64, js_float64, js_float64, js_float64},
     }),
     bare_ui_kit_view_frame_typed
   )
   T(
     "viewFrameInto",
     bare_ui_kit_view_frame_into,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 4,
-      .args = (int[]){js_object, js_int32, js_object, js_uint32},
+      .args = (int[]) {js_object, js_int32, js_object, js_uint32},
     }),
     bare_ui_kit_view_frame_into_typed
   )
   T(
     "viewBounds",
     bare_ui_kit_view_bounds,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 6,
-      .args = (int[]){js_object, js_int32, js_float64, js_float64, js_float64, js_float64},
+      .args = (int[]) {js_object, js_int32, js_float64, js_float64, js_float64, js_float64},
     }),
     bare_ui_kit_view_bounds_typed
   )
   T(
     "viewBoundsInto",
     bare_ui_kit_view_bounds_into,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 4,
-      .args = (int[]){js_object, js_int32, js_object, js_uint32},
+      .args = (int[]) {js_object, js_int32, js_object, js_uint32},
     }),
     bare_ui_kit_view_bounds_into_typed
   )
   T(
     "viewHidden",
     bare_ui_kit_view_hidden,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_boolean},
+      .args = (int[]) {js_object, js_int32, js_boolean},
     }),
     bare_ui_kit_view_hidden_typed
   )
   T(
     "viewAlpha",
     bare_ui_kit_view_alpha,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_float64},
+      .args = (int[]) {js_object, js_int32, js_float64},
     }),
     bare_ui_kit_view_alpha_typed
   )
   T(
     "viewContentMode",
     bare_ui_kit_view_content_mode,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_int32},
+      .args = (int[]) {js_object, js_int32, js_int32},
     }),
     bare_ui_kit_view_content_mode_typed
   )
   T(
     "viewClipsToBounds",
     bare_ui_kit_view_clips_to_bounds,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_boolean},
+      .args = (int[]) {js_object, js_int32, js_boolean},
     }),
     bare_ui_kit_view_clips_to_bounds_typed
   )
   T(
     "viewUserInteractionEnabled",
     bare_ui_kit_view_user_interaction_enabled,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 3,
-      .args = (int[]){js_object, js_int32, js_boolean},
+      .args = (int[]) {js_object, js_int32, js_boolean},
     }),
     bare_ui_kit_view_user_interaction_enabled_typed
   )
   V("viewBackgroundColor", bare_ui_kit_view_background_color)
   V("viewTintColor", bare_ui_kit_view_tint_color)
   V("viewOverrideUserInterfaceStyle", bare_ui_kit_view_override_user_interface_style)
-  V("viewUserInterfaceStyle", bare_ui_kit_view_user_interface_style)
+  V("viewTraitCollection", bare_ui_kit_view_trait_collection)
+  V("viewRegisterForTraitChanges", bare_ui_kit_view_register_for_trait_changes)
+  V("viewUnregisterForTraitChanges", bare_ui_kit_view_unregister_for_trait_changes)
   V("viewSuperview", bare_ui_kit_view_superview)
   V("viewWindow", bare_ui_kit_view_window)
   V("viewSubviews", bare_ui_kit_view_subviews)
@@ -397,16 +414,17 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   T(
     "viewSafeAreaInsetsInto",
     bare_ui_kit_view_safe_area_insets_into,
-    &((js_callback_signature_t){
+    &((js_callback_signature_t) {
       .version = 0,
       .result = js_undefined,
       .args_len = 4,
-      .args = (int[]){js_object, js_int32, js_object, js_uint32},
+      .args = (int[]) {js_object, js_int32, js_object, js_uint32},
     }),
     bare_ui_kit_view_safe_area_insets_into_typed
   )
 
   V("viewControllerInit", bare_ui_kit_view_controller_init)
+  V("viewControllerPresentedViewController", bare_ui_kit_view_controller_presented_view_controller)
   V("viewControllerView", bare_ui_kit_view_controller_view)
 
   V("windowInit", bare_ui_kit_window_init)
@@ -449,6 +467,14 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("FONT_DESCRIPTOR_TRAIT_EXPANDED", UIFontDescriptorTraitExpanded)
   V("FONT_DESCRIPTOR_TRAIT_CONDENSED", UIFontDescriptorTraitCondensed)
   V("FONT_DESCRIPTOR_TRAIT_MONO_SPACE", UIFontDescriptorTraitMonoSpace)
+
+  V("UNDERLINE_STYLE_NONE", NSUnderlineStyleNone)
+  V("UNDERLINE_STYLE_SINGLE", NSUnderlineStyleSingle)
+  V("UNDERLINE_STYLE_THICK", NSUnderlineStyleThick)
+  V("UNDERLINE_STYLE_DOUBLE", NSUnderlineStyleDouble)
+  V("UNDERLINE_STYLE_PATTERN_DOT", NSUnderlineStylePatternDot)
+  V("UNDERLINE_STYLE_PATTERN_DASH", NSUnderlineStylePatternDash)
+  V("UNDERLINE_STYLE_BY_WORD", NSUnderlineStyleByWord)
 
   V("TEXT_ALIGNMENT_LEFT", NSTextAlignmentLeft)
   V("TEXT_ALIGNMENT_RIGHT", NSTextAlignmentRight)
@@ -516,13 +542,10 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("AUTOCORRECTION_TYPE_NO", UITextAutocorrectionTypeNo)
   V("AUTOCORRECTION_TYPE_YES", UITextAutocorrectionTypeYes)
 
-  V("WINDOW_EVENT_KEYBOARD_WILL_CHANGE_FRAME", bare_ui_kit_window_event_keyboard_will_change_frame)
-
   V("VIEW_EVENT_TOUCHES_BEGAN", bare_ui_kit_view_event_touches_began)
   V("VIEW_EVENT_TOUCHES_MOVED", bare_ui_kit_view_event_touches_moved)
   V("VIEW_EVENT_TOUCHES_ENDED", bare_ui_kit_view_event_touches_ended)
   V("VIEW_EVENT_TOUCHES_CANCELLED", bare_ui_kit_view_event_touches_cancelled)
-  V("VIEW_EVENT_TRAIT_CHANGE", bare_ui_kit_view_event_trait_change)
 
   V("ALERT_ACTION_STYLE_DEFAULT", UIAlertActionStyleDefault)
   V("ALERT_ACTION_STYLE_CANCEL", UIAlertActionStyleCancel)
@@ -546,13 +569,18 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   S("FONT_TEXT_STYLE_TITLE3", UIFontTextStyleTitle3)
   S("FONT_TEXT_STYLE_HEADLINE", UIFontTextStyleHeadline)
   S("FONT_TEXT_STYLE_SUBHEADLINE", UIFontTextStyleSubheadline)
+  S("KEYBOARD_WILL_CHANGE_FRAME_NOTIFICATION", UIKeyboardWillChangeFrameNotification)
+  S("KEYBOARD_FRAME_END_USER_INFO_KEY", UIKeyboardFrameEndUserInfoKey)
   S("FONT_TEXT_STYLE_BODY", UIFontTextStyleBody)
   S("FONT_TEXT_STYLE_CALLOUT", UIFontTextStyleCallout)
   S("FONT_TEXT_STYLE_FOOTNOTE", UIFontTextStyleFootnote)
   S("FONT_TEXT_STYLE_CAPTION1", UIFontTextStyleCaption1)
   S("FONT_TEXT_STYLE_CAPTION2", UIFontTextStyleCaption2)
-#undef S
 
+#define W(name, constant) S("ATTRIBUTED_STRING_KEY_" #name, constant)
+  BARE_UI_KIT_ATTRIBUTE_KEYS(W)
+#undef W
+#undef S
 
   V("SCROLL_VIEW_CONTENT_INSET_ADJUSTMENT_BEHAVIOR_AUTOMATIC", UIScrollViewContentInsetAdjustmentAutomatic)
   V("SCROLL_VIEW_CONTENT_INSET_ADJUSTMENT_BEHAVIOR_SCROLLABLE_AXES", UIScrollViewContentInsetAdjustmentScrollableAxes)
@@ -565,6 +593,19 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("USER_INTERFACE_STYLE_UNSPECIFIED", UIUserInterfaceStyleUnspecified)
   V("USER_INTERFACE_STYLE_LIGHT", UIUserInterfaceStyleLight)
   V("USER_INTERFACE_STYLE_DARK", UIUserInterfaceStyleDark)
+  V("TOUCH_PHASE_BEGAN", UITouchPhaseBegan)
+  V("TOUCH_PHASE_MOVED", UITouchPhaseMoved)
+  V("TOUCH_PHASE_STATIONARY", UITouchPhaseStationary)
+  V("TOUCH_PHASE_ENDED", UITouchPhaseEnded)
+  V("TOUCH_PHASE_CANCELLED", UITouchPhaseCancelled)
+  V("TOUCH_TYPE_DIRECT", UITouchTypeDirect)
+  V("TOUCH_TYPE_INDIRECT", UITouchTypeIndirect)
+  V("TOUCH_TYPE_PENCIL", UITouchTypePencil)
+  V("TOUCH_TYPE_INDIRECT_POINTER", UITouchTypeIndirectPointer)
+  V("EVENT_TYPE_TOUCHES", UIEventTypeTouches)
+  V("EVENT_TYPE_MOTION", UIEventTypeMotion)
+  V("EVENT_TYPE_REMOTE_CONTROL", UIEventTypeRemoteControl)
+  V("EVENT_TYPE_PRESSES", UIEventTypePresses)
 
   V("SCROLL_VIEW_EVENT_DID_SCROLL", bare_ui_kit_scroll_view_event_did_scroll)
 #undef V

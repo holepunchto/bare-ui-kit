@@ -11,19 +11,11 @@
 
 #import "registry.h"
 
-// UIKit keeps the same `UITouch` while a finger is down but gives it no number,
-// where other platforms do. The slot a touch takes here is its number.
-enum {
-  bare_ui_kit_touches_max = 16
-};
-
 // What the addon keeps between calls. It belongs to one instantiation, because
 // an addon can be loaded more than once in a process. Bindings reach it through
 // their data pointer.
 typedef struct {
   bare_foundation_registry_t *registry;
-
-  UITouch *touches[bare_ui_kit_touches_max];
 } bare_ui_kit_state_t;
 
 static void
@@ -42,6 +34,10 @@ bare_ui_kit_state_create(js_env_t *env, js_value_t *exports) {
   bare_ui_kit_state_t *state = calloc(1, sizeof(bare_ui_kit_state_t));
 
   state->registry = bare_foundation_registry_create(env, exports);
+
+  // The registry gives up its first reference when `exports` is finalized, so
+  // the state takes one of its own to give back in turn.
+  bare_foundation_registry_retain(state->registry);
 
   err = js_add_finalizer(env, exports, state, bare_ui_kit__on_state_release, NULL, NULL);
   assert(err == 0);
@@ -195,6 +191,116 @@ bare_ui_kit__to_string(js_env_t *env, js_value_t *value) {
   return result;
 }
 
+static bool
+bare_ui_kit__is_nullish(js_env_t *env, js_value_t *value) {
+  js_value_type_t type;
+  int err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  return type == js_null || type == js_undefined;
+}
+
+static bool
+bare_ui_kit__read_string(js_env_t *env, js_value_t *value, const char *name, NSString **result) {
+  int err;
+
+  js_value_type_t type;
+  err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  if (type != js_string) {
+    err = js_throw_type_errorf(env, NULL, "Expected a string for '%s'", name);
+    assert(err == 0);
+
+    return false;
+  }
+
+  *result = bare_ui_kit__to_string(env, value);
+
+  return true;
+}
+
+// A string, or `nil` for `null` and `undefined`.
+static bool
+bare_ui_kit__read_nullable_string(js_env_t *env, js_value_t *value, const char *name, NSString **result) {
+  if (!bare_ui_kit__is_nullish(env, value)) return bare_ui_kit__read_string(env, value, name, result);
+
+  *result = nil;
+
+  return true;
+}
+
+static bool
+bare_ui_kit__read_array(js_env_t *env, js_value_t *value, const char *name, uint32_t *len) {
+  int err;
+
+  bool is;
+  err = js_is_array(env, value, &is);
+  assert(err == 0);
+
+  if (!is) {
+    err = js_throw_type_errorf(env, NULL, "Expected an array for '%s'", name);
+    assert(err == 0);
+
+    return false;
+  }
+
+  err = js_get_array_length(env, value, len);
+  assert(err == 0);
+
+  return true;
+}
+
+static js_value_t *
+bare_ui_kit__element(js_env_t *env, js_value_t *array, uint32_t index) {
+  js_value_t *result;
+  int err = js_get_element(env, array, index, &result);
+  assert(err == 0);
+
+  return result;
+}
+
+// An object that is a `type`.
+static bool
+bare_ui_kit__read_object(js_env_t *env, bare_ui_kit_state_t *state, js_value_t *value, const char *name, Class type, id *result) {
+  void *object;
+  if (bare_foundation_read_type(env, state->registry, value, name, type, &object) < 0) return false;
+
+  *result = (__bridge id) object;
+
+  return true;
+}
+
+// An object that is a `type`, or `nil` for `null` and `undefined`.
+static bool
+bare_ui_kit__read_nullable_object(js_env_t *env, bare_ui_kit_state_t *state, js_value_t *value, const char *name, Class type, id *result) {
+  if (!bare_ui_kit__is_nullish(env, value)) return bare_ui_kit__read_object(env, state, value, name, type, result);
+
+  *result = nil;
+
+  return true;
+}
+
+// A class, by its name, as `NSClassFromString()` finds it.
+static bool
+bare_ui_kit__read_class(js_env_t *env, js_value_t *value, const char *name, Class *result) {
+  NSString *string;
+  if (!bare_ui_kit__read_string(env, value, name, &string)) return false;
+
+  Class type = NSClassFromString(string);
+
+  if (type == nil) {
+    int err = js_throw_type_errorf(env, NULL, "Expected a class name for '%s', not '%s'", name, string.UTF8String);
+    assert(err == 0);
+
+    return false;
+  }
+
+  *result = type;
+
+  return true;
+}
+
 static js_value_t *
 bare_ui_kit__from_rect(js_env_t *env, CGRect rect) {
   int err;
@@ -293,82 +399,26 @@ bare_ui_kit__from_point(js_env_t *env, CGPoint point) {
   return result;
 }
 
-// Only these text attributes cross. Anything else in the object is ignored.
-#define BARE_UI_KIT_ATTRIBUTES(V) \
-  V("font", NSFontAttributeName) \
-  V("foregroundColor", NSForegroundColorAttributeName) \
-  V("backgroundColor", NSBackgroundColorAttributeName) \
-  V("paragraphStyle", NSParagraphStyleAttributeName)
-
-// The attributes that are numbers rather than objects.
-#define BARE_UI_KIT_ATTRIBUTES_NUMBER(V) \
-  V("kern", NSKernAttributeName) \
-  V("baselineOffset", NSBaselineOffsetAttributeName) \
-  V("underlineStyle", NSUnderlineStyleAttributeName) \
-  V("strikethroughStyle", NSStrikethroughStyleAttributeName)
-
-static js_value_t *
-bare_ui_kit__from_attributes(js_env_t *env, bare_ui_kit_state_t *state, NSDictionary<NSAttributedStringKey, id> *attributes) {
-  int err;
-
-  js_value_t *result;
-  err = js_create_object(env, &result);
-  assert(err == 0);
-
-#define V(key, name) \
-  if (attributes[name] != nil) { \
-    err = js_set_named_property(env, result, key, bare_foundation_bridge(env, state->registry, attributes[name])); \
-    assert(err == 0); \
-  }
-  BARE_UI_KIT_ATTRIBUTES(V)
-#undef V
-
-  return result;
-}
-
-static NSDictionary<NSAttributedStringKey, id> *
-bare_ui_kit__to_attributes(js_env_t *env, bare_ui_kit_state_t *state, js_value_t *value) {
-  int err;
-
-  js_value_type_t type;
-  err = js_typeof(env, value, &type);
-  assert(err == 0);
-
-  NSMutableDictionary<NSAttributedStringKey, id> *result = [NSMutableDictionary dictionary];
-
-  if (type != js_object) return result;
-
-#define V(key, name) \
-  { \
-    js_value_t *val; \
-    err = js_get_named_property(env, value, key, &val); \
-    assert(err == 0); \
-    id object = bare_foundation_to_object(env, state->registry, val); \
-    if (object != nil) result[name] = object; \
-  }
-  BARE_UI_KIT_ATTRIBUTES(V)
-#undef V
-
-#define V(key, name) \
-  { \
-    js_value_t *val; \
-    err = js_get_named_property(env, value, key, &val); \
-    assert(err == 0); \
-    js_value_type_t t; \
-    err = js_typeof(env, val, &t); \
-    assert(err == 0); \
-    if (t == js_number) { \
-      double n; \
-      err = js_get_value_double(env, val, &n); \
-      assert(err == 0); \
-      result[name] = @(n); \
-    } \
-  }
-  BARE_UI_KIT_ATTRIBUTES_NUMBER(V)
-#undef V
-
-  return result;
-}
+// The attributes that cross, by the name of their constant, the kind of their
+// The attribute keys that UIKit declares, by the name of their constant.
+#define BARE_UI_KIT_ATTRIBUTE_KEYS(V) \
+  V(FONT, NSFontAttributeName) \
+  V(PARAGRAPH_STYLE, NSParagraphStyleAttributeName) \
+  V(FOREGROUND_COLOR, NSForegroundColorAttributeName) \
+  V(BACKGROUND_COLOR, NSBackgroundColorAttributeName) \
+  V(UNDERLINE_COLOR, NSUnderlineColorAttributeName) \
+  V(STRIKETHROUGH_COLOR, NSStrikethroughColorAttributeName) \
+  V(STROKE_COLOR, NSStrokeColorAttributeName) \
+  V(LIGATURE, NSLigatureAttributeName) \
+  V(KERN, NSKernAttributeName) \
+  V(STRIKETHROUGH_STYLE, NSStrikethroughStyleAttributeName) \
+  V(UNDERLINE_STYLE, NSUnderlineStyleAttributeName) \
+  V(STROKE_WIDTH, NSStrokeWidthAttributeName) \
+  V(BASELINE_OFFSET, NSBaselineOffsetAttributeName) \
+  V(OBLIQUENESS, NSObliquenessAttributeName) \
+  V(EXPANSION, NSExpansionAttributeName) \
+  V(TEXT_EFFECT, NSTextEffectAttributeName) \
+  V(LINK, NSLinkAttributeName)
 
 static js_value_t *
 bare_ui_kit__from_objects(js_env_t *env, bare_ui_kit_state_t *state, NSArray *objects) {
@@ -422,11 +472,29 @@ bare_ui_kit__emit(js_env_t *env, js_ref_t *ctx, const char *name) {
   assert(err == 0);
 }
 
-// Events pass their values as arguments rather than as an object, because a
-// move fires on every frame and an object each time would allocate on every
-// frame.
+// A callback that throws while UIKit carries on must not leave an exception
+// pending. It is reported like an uncaught exception from any other callback,
+// and the return value says whether the call succeeded.
+static bool
+bare_ui_kit__settle(js_env_t *env, int err) {
+  if (err == 0) return true;
+
+  js_value_t *exception;
+  err = js_get_and_clear_last_exception(env, &exception);
+  assert(err == 0);
+
+  if (exception != NULL) {
+    err = js_fatal_exception(env, exception);
+    assert(err == 0);
+  }
+
+  return false;
+}
+
+// Calls the method `name` of the wrapper of `ctx` with the arguments that
+// `arguments` fills in, if the wrapper is still there.
 static void
-bare_ui_kit__emit_event(js_env_t *env, js_ref_t *ctx, const char *name, int32_t type, double x, double y, int32_t pointer) {
+bare_ui_kit__emit_with(js_env_t *env, js_ref_t *ctx, const char *name, size_t argc, void (^arguments)(js_value_t *argv[])) {
   int err;
 
   js_handle_scope_t *scope;
@@ -440,26 +508,165 @@ bare_ui_kit__emit_event(js_env_t *env, js_ref_t *ctx, const char *name, int32_t 
   js_value_t *fn;
 
   if (receiver != NULL && bare_ui_kit__handler(env, receiver, name, &fn)) {
-    js_value_t *argv[4];
+    js_value_t *argv[argc > 0 ? argc : 1];
+    arguments(argv);
 
-    err = js_create_int32(env, type, &argv[0]);
-    assert(err == 0);
-
-    err = js_create_double(env, x, &argv[1]);
-    assert(err == 0);
-
-    err = js_create_double(env, y, &argv[2]);
-    assert(err == 0);
-
-    err = js_create_int32(env, pointer, &argv[3]);
-    assert(err == 0);
-
-    err = js_call_function(env, receiver, fn, 4, argv, NULL);
+    err = js_call_function(env, receiver, fn, argc, argv, NULL);
     (void) err;
   }
 
   err = js_close_handle_scope(env, scope);
   assert(err == 0);
+}
+
+// Calls the method `name` of the wrapper of `ctx` within the current handle
+// scope, for an answer. `false` if the wrapper is gone or the call threw.
+static bool
+bare_ui_kit__answer(js_env_t *env, js_ref_t *ctx, const char *name, size_t argc, js_value_t *argv[], js_value_t **result) {
+  int err;
+
+  js_value_t *receiver;
+  err = js_get_reference_value(env, ctx, &receiver);
+  assert(err == 0);
+
+  js_value_t *fn;
+  if (receiver == NULL || !bare_ui_kit__handler(env, receiver, name, &fn)) return false;
+
+  err = js_call_function(env, receiver, fn, argc, argv, result);
+
+  return bare_ui_kit__settle(env, err);
+}
+
+// An answer of the wrong type is reported as an exception that the answer threw
+// would be, so that UIKit's own answer applies.
+static bool
+bare_ui_kit__answered(js_env_t *env, bool read) {
+  return bare_ui_kit__settle(env, read ? 0 : -1);
+}
+
+// The answer of the wrapper of `ctx` as a boolean, or `fallback` if there is
+// none.
+static BOOL
+bare_ui_kit__answer_boolean(js_env_t *env, js_ref_t *ctx, const char *name, size_t argc, js_value_t *argv[], BOOL fallback) {
+  js_value_t *result;
+  bool value;
+
+  if (bare_ui_kit__answer(env, ctx, name, argc, argv, &result) && bare_ui_kit__answered(env, bare_ui_kit__read_bool(env, result, name, &value))) {
+    return value;
+  }
+
+  return fallback;
+}
+
+// A completion block holds its function strongly until it has been called,
+// once. `NULL` for `null` and `undefined`.
+static bool
+bare_ui_kit__read_completion(js_env_t *env, js_value_t *value, const char *name, js_ref_t **result) {
+  int err;
+
+  if (bare_ui_kit__is_nullish(env, value)) {
+    *result = NULL;
+
+    return true;
+  }
+
+  js_value_type_t type;
+  err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  if (type != js_function) {
+    err = js_throw_type_errorf(env, NULL, "Expected a function or null for '%s'", name);
+    assert(err == 0);
+
+    return false;
+  }
+
+  err = js_create_reference(env, value, 1, result);
+  assert(err == 0);
+
+  return true;
+}
+
+static void
+bare_ui_kit__call(js_env_t *env, js_ref_t *ref, size_t argc, void (^arguments)(js_value_t *argv[])) {
+  int err;
+
+  js_handle_scope_t *scope;
+  err = js_open_handle_scope(env, &scope);
+  assert(err == 0);
+
+  js_value_t *fn;
+  err = js_get_reference_value(env, ref, &fn);
+  assert(err == 0);
+
+  js_value_t *global;
+  err = js_get_global(env, &global);
+  assert(err == 0);
+
+  js_value_t *argv[argc > 0 ? argc : 1];
+  arguments(argv);
+
+  err = js_call_function(env, global, fn, argc, argv, NULL);
+  bare_ui_kit__settle(env, err);
+
+  err = js_close_handle_scope(env, scope);
+  assert(err == 0);
+}
+
+static void
+bare_ui_kit__complete(js_env_t *env, js_ref_t *ref, size_t argc, void (^arguments)(js_value_t *argv[])) {
+  if (ref == NULL) return;
+
+  bare_ui_kit__call(env, ref, argc, arguments);
+
+  int err = js_delete_reference(env, ref);
+  assert(err == 0);
+}
+
+// Holds a function for a block that UIKit may call many times, and lets it go
+// when the block is released.
+@interface BareFunction : NSObject {
+@public
+  js_env_t *env;
+  js_ref_t *ref;
+}
+
+@end
+
+@implementation BareFunction
+
+- (void)dealloc {
+  int err = js_delete_reference(env, ref);
+  assert(err == 0);
+
+  [super dealloc];
+}
+
+@end
+
+static BareFunction *
+bare_ui_kit__function(js_env_t *env, js_value_t *value, const char *name) {
+  int err;
+
+  js_value_type_t type;
+  err = js_typeof(env, value, &type);
+  assert(err == 0);
+
+  if (type != js_function) {
+    err = js_throw_type_errorf(env, NULL, "Expected a function for '%s'", name);
+    assert(err == 0);
+
+    return nil;
+  }
+
+  BareFunction *function = [[[BareFunction alloc] init] autorelease];
+
+  function->env = env;
+
+  err = js_create_reference(env, value, 1, &function->ref);
+  assert(err == 0);
+
+  return function;
 }
 
 // Emit an edit before it happens, as the range it replaces and the new text.

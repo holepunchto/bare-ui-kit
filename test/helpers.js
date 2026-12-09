@@ -1,10 +1,10 @@
 const DisplayLink = require('bare-core-animation/display-link')
 const RunLoop = require('bare-foundation/run-loop')
 const Touch = require('bare-ui-kit-touch')
-const { Scene, ViewController, Window } = require('..')
+const { Application, ViewController, Window } = require('..')
 
 exports.open = function open(t) {
-  const window = new Window({ scene: Scene.connected[0] })
+  const window = new Window(Application.sharedApplication.connectedScenes[0])
   const controller = new ViewController()
 
   window.rootViewController = controller
@@ -42,7 +42,7 @@ exports.afterAnimationFrame = function afterAnimationFrame() {
       resolve()
     })
 
-    link.addToRunLoop(RunLoop.main, RunLoop.MODE.COMMON)
+    link.addToRunLoop(RunLoop.mainRunLoop, RunLoop.Mode.Common)
   })
 }
 

@@ -62,22 +62,48 @@ enum {
   bare_ui_kit__emit(env, ctx, "_ondidchangeselection");
 }
 
-// UIKit reports an edit before it happens and a change after it, and both are
-// needed.
 - (BOOL)textField:(UITextField *)field shouldChangeCharactersInRange:(NSRange)range replacementString:(NSString *)string {
-  if ((mask & bare_ui_kit_text_field_event_should_change_characters) != 0) {
-    bare_ui_kit__emit_replacement(env, ctx, "_onshouldchangecharacters", (int32_t) range.location, (int32_t) range.length, string);
-  }
+  if ((mask & bare_ui_kit_text_field_event_should_change_characters) == 0) return YES;
 
-  return YES;
+  int err;
+
+  js_handle_scope_t *scope;
+  err = js_open_handle_scope(env, &scope);
+  assert(err == 0);
+
+  js_value_t *argv[3];
+
+  err = js_create_int32(env, (int32_t) range.location, &argv[0]);
+  assert(err == 0);
+
+  err = js_create_int32(env, (int32_t) range.length, &argv[1]);
+  assert(err == 0);
+
+  argv[2] = bare_ui_kit__from_string(env, string);
+
+  BOOL answer = bare_ui_kit__answer_boolean(env, ctx, "_shouldchangecharacters", 3, argv, YES);
+
+  err = js_close_handle_scope(env, scope);
+  assert(err == 0);
+
+  return answer;
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField *)field {
-  if ((mask & bare_ui_kit_text_field_event_should_return) != 0) {
-    bare_ui_kit__emit(env, ctx, "_onshouldreturn");
-  }
+  if ((mask & bare_ui_kit_text_field_event_should_return) == 0) return YES;
 
-  return YES;
+  int err;
+
+  js_handle_scope_t *scope;
+  err = js_open_handle_scope(env, &scope);
+  assert(err == 0);
+
+  BOOL answer = bare_ui_kit__answer_boolean(env, ctx, "_shouldreturn", 0, NULL, YES);
+
+  err = js_close_handle_scope(env, scope);
+  assert(err == 0);
+
+  return answer;
 }
 
 - (void)bareEditingChanged:(id)sender {
@@ -131,27 +157,25 @@ bare_ui_kit_text_field_init(js_env_t *env, js_callback_info_t *info) {
     // The delegate hears about an edit before it happens. The change itself is
     // a control event, as for every other `UIControl`.
     [handle addTarget:handle
-               action:@selector(bareEditingChanged:)
-     forControlEvents:UIControlEventEditingChanged];
+                action:@selector(bareEditingChanged:)
+      forControlEvents:UIControlEventEditingChanged];
   }
 
   return result;
 }
 
-// A field selects with opaque positions, so they are turned into offsets here
-// with `UITextInput`.
 static js_value_t *
-bare_ui_kit_text_field_selected_range(js_env_t *env, js_callback_info_t *info) {
+bare_ui_kit_text_field_selected_text_range(js_env_t *env, js_callback_info_t *info) {
   int err;
 
-  size_t argc = 3;
-  js_value_t *argv[3];
+  size_t argc = 2;
+  js_value_t *argv[2];
 
   bare_ui_kit_state_t *state;
   err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  assert(argc == 1 || argc == 3);
+  assert(argc == 1 || argc == 2);
 
   void *handle;
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
@@ -162,31 +186,167 @@ bare_ui_kit_text_field_selected_range(js_env_t *env, js_callback_info_t *info) {
     UITextField *text_field = (__bridge UITextField *) handle;
 
     if (argc == 1) {
-      UITextRange *range = text_field.selectedTextRange;
-
-      NSInteger location = 0;
-      NSInteger length = 0;
-
-      if (range != nil) {
-        location = [text_field offsetFromPosition:text_field.beginningOfDocument toPosition:range.start];
-        length = [text_field offsetFromPosition:range.start toPosition:range.end];
-      }
-
-      result = bare_ui_kit__from_range(env, NSMakeRange(location, length));
+      result = bare_foundation_bridge(env, state->registry, text_field.selectedTextRange);
     } else {
-      int32_t location;
-      if (!bare_ui_kit__read_int32(env, argv[1], "location", &location)) return NULL;
+      id range;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "selectedTextRange", [UITextRange class], &range)) return NULL;
 
-      int32_t length;
-      if (!bare_ui_kit__read_int32(env, argv[2], "length", &length)) return NULL;
-
-      UITextPosition *start = [text_field positionFromPosition:text_field.beginningOfDocument offset:location];
-      UITextPosition *end = [text_field positionFromPosition:start offset:length];
-
-      if (start != nil && end != nil) {
-        text_field.selectedTextRange = [text_field textRangeFromPosition:start toPosition:end];
-      }
+      text_field.selectedTextRange = range;
     }
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_text_field_beginning_of_document(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result = NULL;
+
+  @autoreleasepool {
+    UITextField *text_field = (__bridge UITextField *) handle;
+
+    result = bare_foundation_bridge(env, state->registry, text_field.beginningOfDocument);
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_text_field_end_of_document(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result = NULL;
+
+  @autoreleasepool {
+    UITextField *text_field = (__bridge UITextField *) handle;
+
+    result = bare_foundation_bridge(env, state->registry, text_field.endOfDocument);
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_text_field_offset_from_position(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 3;
+  js_value_t *argv[3];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 3);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  id from;
+  if (!bare_ui_kit__read_object(env, state, argv[1], "from", [UITextPosition class], &from)) return NULL;
+
+  id to;
+  if (!bare_ui_kit__read_object(env, state, argv[2], "toPosition", [UITextPosition class], &to)) return NULL;
+
+  js_value_t *result = NULL;
+
+  @autoreleasepool {
+    UITextField *text_field = (__bridge UITextField *) handle;
+
+    err = js_create_int32(env, (int32_t) [text_field offsetFromPosition:from toPosition:to], &result);
+    assert(err == 0);
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_text_field_position_from_position(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 3;
+  js_value_t *argv[3];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 3);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  id position;
+  if (!bare_ui_kit__read_object(env, state, argv[1], "position", [UITextPosition class], &position)) return NULL;
+
+  int32_t offset;
+  if (!bare_ui_kit__read_int32(env, argv[2], "offset", &offset)) return NULL;
+
+  js_value_t *result = NULL;
+
+  @autoreleasepool {
+    UITextField *text_field = (__bridge UITextField *) handle;
+
+    result = bare_foundation_bridge(env, state->registry, [text_field positionFromPosition:position offset:offset]);
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_text_field_text_range_from_position(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 3;
+  js_value_t *argv[3];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 3);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  id from;
+  if (!bare_ui_kit__read_object(env, state, argv[1], "fromPosition", [UITextPosition class], &from)) return NULL;
+
+  id to;
+  if (!bare_ui_kit__read_object(env, state, argv[2], "toPosition", [UITextPosition class], &to)) return NULL;
+
+  js_value_t *result = NULL;
+
+  @autoreleasepool {
+    UITextField *text_field = (__bridge UITextField *) handle;
+
+    result = bare_foundation_bridge(env, state->registry, [text_field textRangeFromPosition:from toPosition:to]);
   }
 
   return result;
@@ -278,7 +438,10 @@ bare_ui_kit_text_field_attributed_placeholder(js_env_t *env, js_callback_info_t 
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, text_field.attributedPlaceholder);
     } else {
-      text_field.attributedPlaceholder = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "attributedPlaceholder", [NSAttributedString class], &value)) return NULL;
+
+      text_field.attributedPlaceholder = value;
     }
   }
 
@@ -309,7 +472,10 @@ bare_ui_kit_text_field_font(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, text_field.font);
     } else {
-      text_field.font = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "font", [UIFont class], &value)) return NULL;
+
+      text_field.font = value;
     }
   }
 
@@ -340,7 +506,10 @@ bare_ui_kit_text_field_text_color(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, text_field.textColor);
     } else {
-      text_field.textColor = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "textColor", [UIColor class], &value)) return NULL;
+
+      text_field.textColor = value;
     }
   }
 

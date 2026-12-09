@@ -15,17 +15,20 @@ test('keeps its view', (t) => {
   t.ok(controller.view === view, 'replaced')
 })
 
-test('emits from its own view', async (t) => {
+test('presents and dismisses a controller', async (t) => {
   const { controller } = open(t)
-
-  let changes = 0
-
-  controller.view.on('traitChange', () => changes++)
-  controller.view.overrideUserInterfaceStyle = View.USER_INTERFACE_STYLE.DARK
 
   await afterAnimationFrame()
 
-  t.ok(changes > 0)
+  const presented = new ViewController()
+
+  await new Promise((resolve) => controller.presentViewController(presented, false, resolve))
+
+  t.ok(controller.presentedViewController === presented, 'presented')
+
+  await new Promise((resolve) => controller.dismissViewControllerAnimated(false, resolve))
+
+  t.equal(controller.presentedViewController, null, 'dismissed')
 })
 
 test('emits after laying out its view', async (t) => {
@@ -35,7 +38,7 @@ test('emits after laying out its view', async (t) => {
 
   let layouts = 0
 
-  controller.on('didLayoutSubviews', () => layouts++)
+  controller.on('viewDidLayoutSubviews', () => layouts++)
   controller.view.setNeedsLayout()
 
   t.equal(layouts, 0, 'not before')
