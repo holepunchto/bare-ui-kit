@@ -72,18 +72,6 @@ The path of the app group container shared with the containing app. The extensio
 
 A missing or unavailable group throws `ERR_WORKLET_STORAGE`. No other directory is substituted.
 
-### `_run(load)`
-
-The internal runner for a wrapped worklet bundle. It initializes the worklet before user code, reports uncaught errors, and marks an exit without `finish()` as unfinished.
-
-`bare-build` generates the wrapper when packing a worklet:
-
-```js
-require('bare-ui-kit/worklet')._run(() => require('./push.js'))
-```
-
-User code remains a normal entry module.
-
 ## The extension program
 
 The runtime ships a second executable, `bare-extension`, for each iOS prebuild target. It enters through `NSExtensionMain`.
@@ -127,7 +115,7 @@ module.exports = {
 }
 ```
 
-For each worklet, `bare-build` packs `<name>.bundle`, adds the `_run()` wrapper, and links its addons together with the app's.
+For each worklet, `bare-build` packs `<name>.bundle`, wraps the entry so failures and an exit without `finish()` are reported, and links its addons together with the app's.
 
 For each extension, it:
 
