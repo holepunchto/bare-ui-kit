@@ -9,13 +9,17 @@ interface UIKitSwitch extends UIKitView<UIKitSwitch.Events> {
 }
 
 declare class UIKitSwitch {
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
+
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
 }
 
 declare namespace UIKitSwitch {
   export interface Events {
     /** The user turned the switch on or off. Setting `isOn` does not emit this. */
-    valueChanged: []
+    change: []
   }
 }
 

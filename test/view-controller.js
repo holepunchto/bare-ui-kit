@@ -15,17 +15,20 @@ test('keeps its view', (t) => {
   t.ok(controller.view === view, 'replaced')
 })
 
-test('emits from its own view', async (t) => {
+test('presents and dismisses a controller', async (t) => {
   const { controller } = open(t)
-
-  let changes = 0
-
-  controller.view.on('traitChange', () => changes++)
-  controller.view.overrideUserInterfaceStyle = View.USER_INTERFACE_STYLE.DARK
 
   await afterAnimationFrame()
 
-  t.ok(changes > 0)
+  const presented = new ViewController()
+
+  await controller.presentViewController(presented, false)
+
+  t.ok(controller.presentedViewController === presented, 'presented')
+
+  await controller.dismissViewControllerAnimated(false)
+
+  t.equal(controller.presentedViewController, null, 'dismissed')
 })
 
 test('emits after laying out its view', async (t) => {
@@ -35,7 +38,7 @@ test('emits after laying out its view', async (t) => {
 
   let layouts = 0
 
-  controller.on('didLayoutSubviews', () => layouts++)
+  controller.on('viewDidLayoutSubviews', () => layouts++)
   controller.view.setNeedsLayout()
 
   t.equal(layouts, 0, 'not before')
@@ -43,4 +46,26 @@ test('emits after laying out its view', async (t) => {
   await afterAnimationFrame()
 
   t.equal(layouts, 1, 'after')
+})
+
+test('reports a listener that throws as an uncaught exception', async (t) => {
+  const { controller } = open(t)
+
+  await afterAnimationFrame()
+
+  const error = new Error('listener')
+  const caught = []
+
+  const onerror = (err) => caught.push(err)
+  Bare.on('uncaughtException', onerror)
+  t.teardown(() => Bare.off('uncaughtException', onerror))
+
+  controller.on('viewDidLayoutSubviews', () => {
+    throw error
+  })
+  controller.view.setNeedsLayout()
+
+  await afterAnimationFrame()
+
+  t.ok(caught.includes(error))
 })

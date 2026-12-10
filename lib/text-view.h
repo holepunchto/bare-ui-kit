@@ -68,11 +68,30 @@ enum {
 }
 
 - (BOOL)textView:(UITextView *)view shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)string {
-  if ((mask & bare_ui_kit_text_view_event_should_change_text) != 0) {
-    bare_ui_kit__emit_replacement(env, ctx, "_onshouldchangetext", (int32_t) range.location, (int32_t) range.length, string);
-  }
+  if ((mask & bare_ui_kit_text_view_event_should_change_text) == 0) return YES;
 
-  return YES;
+  int err;
+
+  js_handle_scope_t *scope;
+  err = js_open_handle_scope(env, &scope);
+  assert(err == 0);
+
+  js_value_t *argv[3];
+
+  err = js_create_int32(env, (int32_t) range.location, &argv[0]);
+  assert(err == 0);
+
+  err = js_create_int32(env, (int32_t) range.length, &argv[1]);
+  assert(err == 0);
+
+  argv[2] = bare_ui_kit__from_string(env, string);
+
+  BOOL answer = bare_ui_kit__answer_boolean(env, ctx, "_shouldchangetext", 3, argv, YES);
+
+  err = js_close_handle_scope(env, scope);
+  assert(err == 0);
+
+  return answer;
 }
 
 @end
@@ -182,7 +201,10 @@ bare_ui_kit_text_view_text(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_ui_kit__from_string(env, text_view.text);
     } else {
-      text_view.text = bare_ui_kit__to_string(env, argv[1]);
+      NSString *text;
+      if (!bare_ui_kit__read_nullable_string(env, argv[1], "text", &text)) return NULL;
+
+      text_view.text = text;
     }
   }
 
@@ -213,7 +235,10 @@ bare_ui_kit_text_view_font(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, text_view.font);
     } else {
-      text_view.font = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "font", [UIFont class], &value)) return NULL;
+
+      text_view.font = value;
     }
   }
 
@@ -244,7 +269,10 @@ bare_ui_kit_text_view_text_color(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, text_view.textColor);
     } else {
-      text_view.textColor = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "textColor", [UIColor class], &value)) return NULL;
+
+      text_view.textColor = value;
     }
   }
 

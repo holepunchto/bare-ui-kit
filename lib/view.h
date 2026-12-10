@@ -13,33 +13,7 @@ enum {
   bare_ui_kit_view_event_touches_moved = 1 << 1,
   bare_ui_kit_view_event_touches_ended = 1 << 2,
   bare_ui_kit_view_event_touches_cancelled = 1 << 3,
-  bare_ui_kit_view_event_trait_change = 1 << 4,
 };
-
-static int32_t
-bare_ui_kit__touch(bare_ui_kit_state_t *state, UITouch *touch) {
-  int32_t vacant = -1;
-
-  for (int32_t i = 0; i < bare_ui_kit_touches_max; i++) {
-    if (state->touches[i] == touch) return i;
-
-    if (state->touches[i] == nil && vacant == -1) vacant = i;
-  }
-
-  if (vacant != -1) state->touches[vacant] = touch;
-
-  return vacant;
-}
-
-static void
-bare_ui_kit__touch_release(bare_ui_kit_state_t *state, UITouch *touch) {
-  for (int32_t i = 0; i < bare_ui_kit_touches_max; i++) {
-    if (state->touches[i] == touch) {
-      state->touches[i] = nil;
-      return;
-    }
-  }
-}
 
 @interface BareView : UIView <BareEventTarget> {
 @public
@@ -71,71 +45,38 @@ bare_ui_kit__touch_release(bare_ui_kit_state_t *state, UITouch *touch) {
   mask = value;
 }
 
-// UIKit reports the touches that changed together, and other platforms report
-// one pointer at a time, so they are sent one by one.
-- (void)bareEmit:(int32_t)type touches:(NSSet<UITouch *> *)touches {
-  bool last = type == bare_ui_kit_view_event_touches_ended || type == bare_ui_kit_view_event_touches_cancelled;
+- (void)bareEmit:(int32_t)type touches:(NSSet<UITouch *> *)touches event:(UIEvent *)event {
+  bare_ui_kit__emit_with(env, ctx, "_ontouches", 3, ^(js_value_t *argv[]) {
+    int err = js_create_int32(env, type, &argv[0]);
+    assert(err == 0);
 
-  for (UITouch *touch in touches) {
-    CGPoint point = [touch locationInView:self];
-
-    int32_t pointer = bare_ui_kit__touch(state, touch);
-
-    if (last) bare_ui_kit__touch_release(state, touch);
-
-    bare_ui_kit__emit_event(env, ctx, "_onevent", type, point.x, point.y, pointer);
-  }
-}
-
-// From iOS 17 a view registers for the traits it cares about, once. Before
-// that, overriding is the only hook, so both are here and the version decides
-// which one reports.
-- (void)bareRegisterForTraitChanges {
-  if (@available(iOS 17.0, *)) {
-    [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class, UITraitPreferredContentSizeCategory.class ]
-                      withHandler:^(BareView *view, UITraitCollection *previous) {
-                        if ((view->mask & bare_ui_kit_view_event_trait_change) == 0) return;
-
-                        bare_ui_kit__emit(view->env, view->ctx, "_ontraitchange");
-                      }];
-  }
-}
-
-- (void)traitCollectionDidChange:(UITraitCollection *)previous {
-  [super traitCollectionDidChange:previous];
-
-  if (@available(iOS 17.0, *)) return;
-
-  if ((mask & bare_ui_kit_view_event_trait_change) == 0) return;
-
-  if (previous.userInterfaceStyle == self.traitCollection.userInterfaceStyle &&
-      [previous.preferredContentSizeCategory isEqualToString:self.traitCollection.preferredContentSizeCategory]) return;
-
-  bare_ui_kit__emit(env, ctx, "_ontraitchange");
+    argv[1] = bare_ui_kit__from_objects(env, state, touches.allObjects);
+    argv[2] = bare_foundation_bridge(env, state->registry, event);
+  });
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
   if ((mask & bare_ui_kit_view_event_touches_began) == 0) return [super touchesBegan:touches withEvent:event];
 
-  [self bareEmit:bare_ui_kit_view_event_touches_began touches:touches];
+  [self bareEmit:bare_ui_kit_view_event_touches_began touches:touches event:event];
 }
 
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
   if ((mask & bare_ui_kit_view_event_touches_moved) == 0) return [super touchesMoved:touches withEvent:event];
 
-  [self bareEmit:bare_ui_kit_view_event_touches_moved touches:touches];
+  [self bareEmit:bare_ui_kit_view_event_touches_moved touches:touches event:event];
 }
 
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
   if ((mask & bare_ui_kit_view_event_touches_ended) == 0) return [super touchesEnded:touches withEvent:event];
 
-  [self bareEmit:bare_ui_kit_view_event_touches_ended touches:touches];
+  [self bareEmit:bare_ui_kit_view_event_touches_ended touches:touches event:event];
 }
 
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
   if ((mask & bare_ui_kit_view_event_touches_cancelled) == 0) return [super touchesCancelled:touches withEvent:event];
 
-  [self bareEmit:bare_ui_kit_view_event_touches_cancelled touches:touches];
+  [self bareEmit:bare_ui_kit_view_event_touches_cancelled touches:touches event:event];
 }
 
 @end
@@ -180,8 +121,6 @@ bare_ui_kit_view_init(js_env_t *env, js_callback_info_t *info) {
     // are dropped once the wrapper is collected.
     err = js_create_reference(env, argv[4], 0, &handle->ctx);
     assert(err == 0);
-
-    [handle bareRegisterForTraitChanges];
   }
 
   return result;
@@ -223,7 +162,7 @@ bare_ui_kit_view_override_user_interface_style(js_env_t *env, js_callback_info_t
 }
 
 static js_value_t *
-bare_ui_kit_view_user_interface_style(js_env_t *env, js_callback_info_t *info) {
+bare_ui_kit_view_trait_collection(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 1;
@@ -241,13 +180,98 @@ bare_ui_kit_view_user_interface_style(js_env_t *env, js_callback_info_t *info) {
   js_value_t *result;
 
   @autoreleasepool {
-    UIView *view = (__bridge UIView *) handle;
-
-    err = js_create_int32(env, view.traitCollection.userInterfaceStyle, &result);
-    assert(err == 0);
+    result = bare_foundation_bridge(env, state->registry, ((__bridge UIView *) handle).traitCollection);
   }
 
   return result;
+}
+
+static js_value_t *
+bare_ui_kit_view_register_for_trait_changes(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 3;
+  js_value_t *argv[3];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 3);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  uint32_t len;
+  if (!bare_ui_kit__read_array(env, argv[1], "traits", &len)) return NULL;
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    NSMutableArray *traits = [NSMutableArray arrayWithCapacity:len];
+
+    for (uint32_t i = 0; i < len; i++) {
+      js_value_t *element;
+      if (!bare_ui_kit__element(env, argv[1], i, &element)) return NULL;
+
+      Class trait;
+      if (!bare_ui_kit__read_class(env, element, "traits", &trait)) return NULL;
+
+      [traits addObject:trait];
+    }
+
+    BareFunction *handler = bare_ui_kit__function(env, argv[2], "handler");
+
+    if (handler == nil) return NULL;
+
+    if (@available(iOS 17.0, *)) {
+      id<UITraitChangeRegistration> registration = [(__bridge UIView *) handle
+        registerForTraitChanges:traits
+                    withHandler:^(id<UITraitEnvironment> environment, UITraitCollection *previous) {
+                      bare_ui_kit__call(handler->env, handler->ref, 2, ^(js_value_t *argv[]) {
+                        argv[0] = bare_foundation_bridge(handler->env, state->registry, environment);
+                        argv[1] = bare_foundation_bridge(handler->env, state->registry, previous);
+                      });
+                    }];
+
+      result = bare_foundation_bridge(env, state->registry, registration);
+    } else {
+      err = js_throw_error(env, NULL, "registerForTraitChanges:withHandler: needs iOS 17");
+      assert(err == 0);
+
+      return NULL;
+    }
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_view_unregister_for_trait_changes(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 2;
+  js_value_t *argv[2];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 2);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  id registration;
+  if (!bare_ui_kit__read_object(env, state, argv[1], "registration", [NSObject class], &registration)) return NULL;
+
+  @autoreleasepool {
+    if (@available(iOS 17.0, *)) {
+      [(__bridge UIView *) handle unregisterForTraitChanges:registration];
+    }
+  }
+
+  return NULL;
 }
 
 static js_value_t *
@@ -681,7 +705,8 @@ bare_ui_kit_view_convert_point_to_view(js_env_t *env, js_callback_info_t *info) 
   double y;
   if (!bare_ui_kit__read_double(env, argv[2], "y", &y)) return NULL;
 
-  id target = bare_foundation_to_object(env, state->registry, argv[3]);
+  id target;
+  if (!bare_ui_kit__read_nullable_object(env, state, argv[3], "view", [UIView class], &target)) return NULL;
 
   js_value_t *result;
 
@@ -716,7 +741,8 @@ bare_ui_kit_view_convert_point_from_view(js_env_t *env, js_callback_info_t *info
   double y;
   if (!bare_ui_kit__read_double(env, argv[2], "y", &y)) return NULL;
 
-  id target = bare_foundation_to_object(env, state->registry, argv[3]);
+  id target;
+  if (!bare_ui_kit__read_nullable_object(env, state, argv[3], "view", [UIView class], &target)) return NULL;
 
   js_value_t *result;
 
@@ -775,7 +801,6 @@ bare_ui_kit_view_size_that_fits_into(js_env_t *env, js_callback_info_t *info) {
   return NULL;
 }
 
-// On UIKit a view takes focus itself, where on AppKit the window gives it.
 static js_value_t *
 bare_ui_kit_view_become_first_responder(js_env_t *env, js_callback_info_t *info) {
   int err;
@@ -1046,7 +1071,10 @@ bare_ui_kit_view_background_color(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, view.backgroundColor);
     } else {
-      view.backgroundColor = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "backgroundColor", [UIColor class], &value)) return NULL;
+
+      view.backgroundColor = value;
     }
   }
 
@@ -1077,7 +1105,10 @@ bare_ui_kit_view_tint_color(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, view.tintColor);
     } else {
-      view.tintColor = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "tintColor", [UIColor class], &value)) return NULL;
+
+      view.tintColor = value;
     }
   }
 
@@ -1182,7 +1213,7 @@ bare_ui_kit_view_add_subview(js_env_t *env, js_callback_info_t *info) {
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *subview_handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "subview_handle", &subview_handle) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[1], "view", [UIView class], &subview_handle) < 0) return NULL;
 
   @autoreleasepool {
     UIView *view = (__bridge UIView *) handle;
@@ -1211,7 +1242,7 @@ bare_ui_kit_view_insert_subview_at_index(js_env_t *env, js_callback_info_t *info
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *subview_handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "subview_handle", &subview_handle) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[1], "view", [UIView class], &subview_handle) < 0) return NULL;
 
   int32_t index;
   if (!bare_ui_kit__read_int32(env, argv[2], "index", &index)) return NULL;
@@ -1243,10 +1274,10 @@ bare_ui_kit_view_insert_subview_below_subview(js_env_t *env, js_callback_info_t 
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *subview_handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "subview_handle", &subview_handle) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[1], "view", [UIView class], &subview_handle) < 0) return NULL;
 
   void *sibling_handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[2], "sibling_handle", &sibling_handle) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[2], "siblingSubview", [UIView class], &sibling_handle) < 0) return NULL;
 
   @autoreleasepool {
     UIView *view = (__bridge UIView *) handle;
@@ -1276,10 +1307,10 @@ bare_ui_kit_view_insert_subview_above_subview(js_env_t *env, js_callback_info_t 
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *subview_handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "subview_handle", &subview_handle) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[1], "view", [UIView class], &subview_handle) < 0) return NULL;
 
   void *sibling_handle;
-  if (bare_foundation_read_tag(env, state->registry, argv[2], "sibling_handle", &sibling_handle) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[2], "siblingSubview", [UIView class], &sibling_handle) < 0) return NULL;
 
   @autoreleasepool {
     UIView *view = (__bridge UIView *) handle;
@@ -1462,4 +1493,33 @@ bare_ui_kit_view_safe_area_insets_into_typed(js_value_t *receiver, int32_t bare_
     out[2] = value.bottom;
     out[3] = value.right;
   }
+}
+
+// The layer is a Core Animation object, which crosses as a tag for
+// `bare-core-animation` to wrap.
+static js_value_t *
+bare_ui_kit_view_layer(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  bare_foundation_registry_t *registry = state->registry;
+
+  assert(argc == 1);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    result = bare_foundation_bridge(env, registry, ((UIView *) handle).layer);
+  }
+
+  return result;
 }

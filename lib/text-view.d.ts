@@ -14,24 +14,30 @@ interface UIKitTextView extends UIKitScrollView<UIKitTextView.Events> {
   get textColor(): UIKitColor | null
   set textColor(color: Wrapper | null)
 
-  /** A `UIKitLabel.TEXT_ALIGNMENT` constant. */
+  /** A `TextAlignment` constant. */
   textAlignment: number
 
-  /** A `UIKitTextField.KEYBOARD_TYPE` constant. */
+  /** A `KeyboardType` constant. */
   keyboardType: number
 
-  /** A `UIKitTextField.RETURN_KEY_TYPE` constant. */
+  /** A `ReturnKeyType` constant. */
   returnKeyType: number
 
-  /** A `UIKitTextField.TEXT_AUTOCAPITALIZATION_TYPE` constant. */
+  /** A `TextAutocapitalizationType` constant. */
   autocapitalizationType: number
 
-  /** A `UIKitTextField.TEXT_AUTOCORRECTION_TYPE` constant. */
+  /** A `TextAutocorrectionType` constant. */
   autocorrectionType: number
 
   /** The selected range, as UTF-16 offsets. With nothing selected, `length` is 0. */
   get selectedRange(): { location: number; length: number }
-  set selectedRange(range: { location?: number; length?: number })
+  set selectedRange(range: { location: number; length: number })
+
+  /**
+   * `textView:shouldChangeTextInRange:replacementText:`. Whether the `length` characters at
+   * `location` may be replaced by `string`.
+   */
+  shouldChangeTextInRange: ((location: number, length: number, string: string) => boolean) | null
 
   editable: boolean
 
@@ -39,7 +45,11 @@ interface UIKitTextView extends UIKitScrollView<UIKitTextView.Events> {
 }
 
 declare class UIKitTextView {
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
+
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
 }
 
 declare namespace UIKitTextView {
@@ -50,9 +60,6 @@ declare namespace UIKitTextView {
     /** The text changed. */
     didChange: []
     didChangeSelection: []
-
-    /** The `length` characters at `location` are about to be replaced by `string`. */
-    shouldChangeText: [edit: { location: number; length: number; string: string }]
   }
 }
 

@@ -31,28 +31,44 @@ interface UIKitFont {
 declare class UIKitFont {
   protected constructor()
 
-  /** The system font. `weight` is a `WEIGHT` constant and defaults to regular. */
-  static systemFont(size: number, weight?: number): UIKitFont
+  /** `systemFontOfSize:`. */
+  static systemFontOfSize(size: number): UIKitFont
+  /** `systemFontOfSize:weight:`. `weight` is a `Weight` constant. */
+  static systemFontOfSize(size: number, weight: number): UIKitFont
 
-  static boldSystemFont(size: number): UIKitFont
+  static boldSystemFontOfSize(size: number): UIKitFont
 
-  static monospacedSystemFont(size: number, weight?: number): UIKitFont
+  static monospacedSystemFontOfSize(size: number, weight: number): UIKitFont
 
   /** The font called `name`, or `null` if it is not installed. */
-  static withName(name: string, size: number): UIKitFont | null
+  static fontWithName(name: string, size: number): UIKitFont | null
 
-  static withDescriptor(descriptor: UIKitFontDescriptor, size: number): UIKitFont
+  static fontWithDescriptor(descriptor: UIKitFontDescriptor, size: number): UIKitFont
 
-  static readonly WEIGHT: {
-    readonly ULTRA_LIGHT: number
-    readonly THIN: number
-    readonly LIGHT: number
-    readonly REGULAR: number
-    readonly MEDIUM: number
-    readonly SEMIBOLD: number
-    readonly BOLD: number
-    readonly HEAVY: number
-    readonly BLACK: number
+  static readonly TextStyle: {
+    readonly LargeTitle: string
+    readonly Title1: string
+    readonly Title2: string
+    readonly Title3: string
+    readonly Headline: string
+    readonly Subheadline: string
+    readonly Body: string
+    readonly Callout: string
+    readonly Footnote: string
+    readonly Caption1: string
+    readonly Caption2: string
+  }
+
+  static readonly Weight: {
+    readonly UltraLight: number
+    readonly Thin: number
+    readonly Light: number
+    readonly Regular: number
+    readonly Medium: number
+    readonly Semibold: number
+    readonly Bold: number
+    readonly Heavy: number
+    readonly Black: number
   }
 }
 

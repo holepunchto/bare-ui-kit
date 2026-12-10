@@ -2,13 +2,13 @@ import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 
 /** A description of a font, as a `UIFontDescriptor`. */
 interface UIKitFontDescriptor {
-  /** The traits of the font, as `SYMBOLIC_TRAITS` flags combined with `|`. */
+  /** The traits of the font, as `SymbolicTraits` flags combined with `|`. */
   readonly symbolicTraits: number
 
   /** The same font with `traits`, or `null` if it has no such variant. */
-  withSymbolicTraits(traits: number): UIKitFontDescriptor | null
+  fontDescriptorWithSymbolicTraits(traits: number): UIKitFontDescriptor | null
 
-  withFamily(family: string): UIKitFontDescriptor | null
+  fontDescriptorWithFamily(family: string): UIKitFontDescriptor
 
   readonly [tag]: number
 
@@ -18,12 +18,12 @@ interface UIKitFontDescriptor {
 declare class UIKitFontDescriptor {
   protected constructor()
 
-  static readonly SYMBOLIC_TRAITS: {
-    readonly ITALIC: number
-    readonly BOLD: number
-    readonly EXPANDED: number
-    readonly CONDENSED: number
-    readonly MONO_SPACE: number
+  static readonly SymbolicTraits: {
+    readonly TraitItalic: number
+    readonly TraitBold: number
+    readonly TraitExpanded: number
+    readonly TraitCondensed: number
+    readonly TraitMonoSpace: number
   }
 }
 

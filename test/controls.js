@@ -1,7 +1,10 @@
 const { test } = require('bare-tap')
+const { AttributedString } = require('bare-foundation')
 const {
   ActivityIndicatorView,
-  AttributedString,
+  AlertAction,
+  AlertController,
+  AttributedStringKey,
   Color,
   Label,
   Switch,
@@ -31,13 +34,13 @@ test('toggles a switch with the pointer', async (t) => {
 
   t.teardown(() => pointer.destroy())
 
-  const control = new Switch({ x: 40, y: 100 })
+  const control = new Switch(40, 100, 0, 0)
 
   root.addSubview(control)
 
   let changes = 0
 
-  control.on('valueChanged', () => changes++)
+  control.on('change', () => changes++)
 
   await pointer.tap(control)
 
@@ -52,7 +55,7 @@ test('does not toggle a disabled switch with the pointer', async (t) => {
 
   t.teardown(() => pointer.destroy())
 
-  const control = new Switch({ x: 40, y: 100 })
+  const control = new Switch(40, 100, 0, 0)
 
   control.enabled = false
 
@@ -60,7 +63,7 @@ test('does not toggle a disabled switch with the pointer', async (t) => {
 
   let changes = 0
 
-  control.on('valueChanged', () => changes++)
+  control.on('change', () => changes++)
 
   await pointer.tap(control)
 
@@ -84,24 +87,34 @@ test('sets an attributed placeholder of a field', (t) => {
   const field = new TextField()
   const color = Color.systemRedColor
 
-  field.attributedPlaceholder = new AttributedString({
-    string: 'Name',
-    attributes: { foregroundColor: color }
+  field.attributedPlaceholder = new AttributedString('Name', {
+    [AttributedStringKey.ForegroundColor]: color
   })
 
   const placeholder = field.attributedPlaceholder
 
   t.equal(placeholder.string, 'Name', 'string')
-  t.ok(placeholder.attributesAt(0).foregroundColor === color, 'colour')
+  t.ok(
+    placeholder.attributesAtIndexEffectiveRange(0).result[AttributedStringKey.ForegroundColor] ===
+      color,
+    'colour'
+  )
 })
 
 test('selects text in a field', (t) => {
   const field = new TextField()
 
   field.text = 'Hello world'
-  field.selectedRange = { location: 6, length: 5 }
 
-  t.deepStrictEqual(field.selectedRange, { location: 6, length: 5 })
+  const start = field.positionFromPositionOffset(field.beginningOfDocument, 6)
+
+  field.selectedTextRange = field.textRangeFromPosition(start, field.endOfDocument)
+
+  const range = field.selectedTextRange
+
+  t.equal(field.offsetFromPosition(field.beginningOfDocument, range.start), 6, 'start')
+  t.equal(field.offsetFromPosition(range.start, range.end), 5, 'length')
+  t.equal(field.positionFromPositionOffset(field.endOfDocument, 1), null, 'past the end')
 })
 
 test('focuses a text field with the pointer', async (t) => {
@@ -111,7 +124,7 @@ test('focuses a text field with the pointer', async (t) => {
 
   t.teardown(() => pointer.destroy())
 
-  const field = new TextField({ x: 40, y: 100, width: 200, height: 40 })
+  const field = new TextField(40, 100, 200, 40)
 
   root.addSubview(field)
 
@@ -156,8 +169,22 @@ test('animates an activity indicator', (t) => {
 
   t.equal(indicator.hidden, true, 'hidden while stopped')
 
-  indicator.animating = true
+  indicator.startAnimating()
 
   t.equal(indicator.animating, true, 'animating')
   t.equal(indicator.hidden, false, 'shown while animating')
+})
+
+test('makes an alert with actions', (t) => {
+  const action = AlertAction.actionWithTitle('OK', AlertAction.Style.Cancel, null)
+
+  t.equal(action.title, 'OK', 'title')
+  t.equal(action.style, AlertAction.Style.Cancel, 'style')
+
+  const alert = AlertController.alertControllerWithTitle('Title', null, AlertController.Style.Alert)
+
+  alert.addAction(action)
+
+  t.ok(alert instanceof AlertController, 'controller')
+  t.throws(() => AlertAction.actionWithTitle('OK', AlertAction.Style.Default, 'handler'), TypeError)
 })

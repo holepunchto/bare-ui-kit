@@ -9,7 +9,11 @@ interface UIKitImageView extends UIKitView {
 }
 
 declare class UIKitImageView {
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
+
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
 }
 
 export = UIKitImageView

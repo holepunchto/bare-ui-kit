@@ -1,19 +1,24 @@
 const { test } = require('bare-tap')
-const { Scene, Screen, View, ViewController, Window } = require('..')
+const { Application, Screen, View, ViewController, WindowScene } = require('..')
 const { open, afterAnimationFrame } = require('./helpers')
 
 test('fills its scene', (t) => {
   const { window } = open(t)
 
   t.equal(window.keyWindow, true, 'key')
-  t.ok(window.windowScene === Scene.connected[0], 'scene')
+  t.ok(window.windowScene === Application.sharedApplication.connectedScenes[0], 'scene')
   t.deepStrictEqual(window.frame, Screen.mainScreen.bounds, 'frame')
 })
 
-test('takes a frame', (t) => {
-  const window = new Window({ scene: Scene.connected[0], width: 100 })
+test('wraps a connected scene as the class it is', (t) => {
+  const [scene] = Application.sharedApplication.connectedScenes
 
-  t.deepStrictEqual(window.frame, { x: 0, y: 0, width: 100, height: 0 })
+  t.ok(scene instanceof WindowScene, 'window scene')
+  t.ok(scene.screen === Screen.mainScreen, 'screen')
+})
+
+test('cannot create the application', (t) => {
+  t.throws(() => new Application(), TypeError)
 })
 
 test('replaces its root view controller', async (t) => {

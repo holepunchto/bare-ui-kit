@@ -6,13 +6,13 @@ const { open, afterAnimationFrame } = require('./helpers')
 test('waits for a frame to be displayed', async (t) => {
   open(t)
 
-  const link = new DisplayLink()
+  const link = DisplayLink.displayLinkWithTarget()
   t.teardown(() => link.invalidate())
 
   let ticks = 0
 
   link.on('tick', () => ticks++)
-  link.addToRunLoop(RunLoop.main, RunLoop.MODE.COMMON)
+  link.addToRunLoop(RunLoop.mainRunLoop, RunLoop.Mode.Common)
 
   await afterAnimationFrame()
 

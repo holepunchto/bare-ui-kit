@@ -1,6 +1,6 @@
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 import UIKitView = require('./view')
-import UIKitAttributedString = require('./attributed-string')
+import FoundationAttributedString = require('bare-foundation/attributed-string')
 import UIKitColor = require('./color')
 import UIKitFont = require('./font')
 
@@ -8,7 +8,7 @@ import UIKitFont = require('./font')
 interface UIKitLabel extends UIKitView {
   text: string | null
 
-  get attributedText(): UIKitAttributedString | null
+  get attributedText(): FoundationAttributedString | null
   set attributedText(text: Wrapper | null)
 
   get font(): UIKitFont | null
@@ -17,35 +17,22 @@ interface UIKitLabel extends UIKitView {
   get textColor(): UIKitColor | null
   set textColor(color: Wrapper | null)
 
-  /** A `TEXT_ALIGNMENT` constant. */
+  /** A `TextAlignment` constant. */
   textAlignment: number
 
   /** The most lines to show. 0 means no limit. */
   numberOfLines: number
 
-  /** How lines wrap or are cut off, as a `LINE_BREAK_MODE` constant. */
+  /** How lines wrap or are cut off, as a `LineBreakMode` constant. */
   lineBreakMode: number
 }
 
 declare class UIKitLabel {
-  constructor(frame?: Partial<UIKitView.Rect>)
+  /** `init`, which is `initWithFrame:` with a zero frame. */
+  constructor()
 
-  static readonly TEXT_ALIGNMENT: {
-    readonly LEFT: number
-    readonly RIGHT: number
-    readonly CENTER: number
-    readonly JUSTIFIED: number
-    readonly NATURAL: number
-  }
-
-  static readonly LINE_BREAK_MODE: {
-    readonly WORD_WRAPPING: number
-    readonly CHAR_WRAPPING: number
-    readonly CLIPPING: number
-    readonly TRUNCATING_HEAD: number
-    readonly TRUNCATING_TAIL: number
-    readonly TRUNCATING_MIDDLE: number
-  }
+  /** `initWithFrame:`. */
+  constructor(x: number, y: number, width: number, height: number)
 }
 
 export = UIKitLabel

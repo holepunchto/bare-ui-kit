@@ -6,32 +6,6 @@
 
 #import "bridging.h"
 
-// An action gets its handler when it is made, so it always reports and has no
-// mask.
-@interface BareAlertActionHandler : NSObject {
-@public
-  js_env_t *env;
-  js_ref_t *ctx;
-}
-@end
-
-@implementation BareAlertActionHandler
-
-- (void)dealloc {
-  int err;
-
-  err = js_delete_reference(env, ctx);
-  assert(err == 0);
-
-  [super dealloc];
-}
-
-- (void)selected {
-  bare_ui_kit__emit(env, ctx, "_onselected");
-}
-
-@end
-
 static js_value_t *
 bare_ui_kit_alert_action_init(js_env_t *env, js_callback_info_t *info) {
   int err;
@@ -45,31 +19,30 @@ bare_ui_kit_alert_action_init(js_env_t *env, js_callback_info_t *info) {
 
   assert(argc == 3);
 
-  double style;
-  if (!bare_ui_kit__read_double(env, argv[1], "style", &style)) return NULL;
+  NSString *title;
+  if (!bare_ui_kit__read_nullable_string(env, argv[0], "title", &title)) return NULL;
+
+  int32_t style;
+  if (!bare_ui_kit__read_int32(env, argv[1], "style", &style)) return NULL;
 
   js_value_t *result;
 
   @autoreleasepool {
-    NSString *title = bare_ui_kit__to_string(env, argv[0]);
+    BareFunction *handler = nil;
 
-    BareAlertActionHandler *handler = [[BareAlertActionHandler alloc] init];
+    if (!bare_ui_kit__is_null(env, argv[2])) {
+      handler = bare_ui_kit__function(env, argv[2], "handler");
 
-    handler->env = env;
-
-    // Weak, so the native object does not keep its own wrapper alive.
-    err = js_create_reference(env, argv[2], 0, &handler->ctx);
-    assert(err == 0);
+      if (handler == nil) return NULL;
+    }
 
     UIAlertAction *action = [UIAlertAction actionWithTitle:title
                                                      style:(UIAlertActionStyle) style
-                                                   handler:^(UIAlertAction *selected) {
-                                                     [handler selected];
+                                                   handler:handler == nil ? nil : ^(UIAlertAction *selected) {
+                                                     bare_ui_kit__call(handler->env, handler->ref, 1, ^(js_value_t *argv[]) {
+                                                       argv[0] = bare_foundation_bridge(handler->env, state->registry, selected);
+                                                     });
                                                    }];
-
-    // The action owns the copied block, and the block retains what it captured,
-    // so the handler outlives this scope.
-    [handler release];
 
     result = bare_foundation_bridge(env, state->registry, action);
   }
@@ -145,24 +118,21 @@ bare_ui_kit_alert_controller_init(js_env_t *env, js_callback_info_t *info) {
 
   assert(argc == 3);
 
-  double style;
-  if (!bare_ui_kit__read_double(env, argv[2], "preferred_style", &style)) return NULL;
+  NSString *title;
+  if (!bare_ui_kit__read_nullable_string(env, argv[0], "title", &title)) return NULL;
+
+  NSString *message;
+  if (!bare_ui_kit__read_nullable_string(env, argv[1], "message", &message)) return NULL;
+
+  int32_t style;
+  if (!bare_ui_kit__read_int32(env, argv[2], "preferredStyle", &style)) return NULL;
 
   js_value_t *result;
 
   @autoreleasepool {
-    NSString *title = bare_ui_kit__to_string(env, argv[0]);
-
-    js_value_t *message = argv[1];
-
-    js_value_type_t type;
-    err = js_typeof(env, message, &type);
-    assert(err == 0);
-
-    UIAlertController *controller =
-      [UIAlertController alertControllerWithTitle:title
-                                          message:type == js_string ? bare_ui_kit__to_string(env, message) : nil
-                                   preferredStyle:(UIAlertControllerStyle) style];
+    UIAlertController *controller = [UIAlertController alertControllerWithTitle:title
+                                                                        message:message
+                                                                 preferredStyle:(UIAlertControllerStyle) style];
 
     result = bare_foundation_bridge(env, state->registry, controller);
   }
@@ -187,7 +157,7 @@ bare_ui_kit_alert_controller_add_action(js_env_t *env, js_callback_info_t *info)
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *action;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "action", &action) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[1], "action", [UIAlertAction class], &action) < 0) return NULL;
 
   @autoreleasepool {
     UIAlertController *controller = (__bridge UIAlertController *) handle;

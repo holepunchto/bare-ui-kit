@@ -43,9 +43,7 @@ enum {
 - (void)scrollViewDidScroll:(UIScrollView *)view {
   if ((mask & bare_ui_kit_scroll_view_event_did_scroll) == 0) return;
 
-  CGPoint offset = view.contentOffset;
-
-  bare_ui_kit__emit_point(env, ctx, "_ondidscroll", offset.x, offset.y);
+  bare_ui_kit__emit(env, ctx, "_ondidscroll");
 }
 
 @end

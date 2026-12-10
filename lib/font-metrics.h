@@ -39,7 +39,8 @@ bare_ui_kit_font_metrics_for_text_style(js_env_t *env, js_callback_info_t *info)
   js_value_t *result;
 
   @autoreleasepool {
-    NSString *style = bare_ui_kit__to_string(env, argv[0]);
+    NSString *style;
+    if (!bare_ui_kit__read_string(env, argv[0], "textStyle", &style)) return NULL;
 
     result = bare_foundation_bridge(env, state->registry, [UIFontMetrics metricsForTextStyle:style]);
   }
@@ -95,7 +96,7 @@ bare_ui_kit_font_metrics_scaled_font_for_font(js_env_t *env, js_callback_info_t 
   if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *font;
-  if (bare_foundation_read_tag(env, state->registry, argv[1], "font", &font) < 0) return NULL;
+  if (bare_foundation_read_type(env, state->registry, argv[1], "font", [UIFont class], &font) < 0) return NULL;
 
   js_value_t *result;
 

@@ -88,8 +88,8 @@ bare_ui_kit_switch_init(js_env_t *env, js_callback_info_t *info) {
     assert(err == 0);
 
     [handle addTarget:handle
-               action:@selector(bareValueChanged:)
-     forControlEvents:UIControlEventValueChanged];
+                action:@selector(bareValueChanged:)
+      forControlEvents:UIControlEventValueChanged];
   }
 
   return result;

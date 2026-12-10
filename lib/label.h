@@ -67,7 +67,10 @@ bare_ui_kit_label_text(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_ui_kit__from_string(env, label.text);
     } else {
-      label.text = bare_ui_kit__to_string(env, argv[1]);
+      NSString *text;
+      if (!bare_ui_kit__read_nullable_string(env, argv[1], "text", &text)) return NULL;
+
+      label.text = text;
     }
   }
 
@@ -98,7 +101,10 @@ bare_ui_kit_label_font(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, label.font);
     } else {
-      label.font = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "font", [UIFont class], &value)) return NULL;
+
+      label.font = value;
     }
   }
 
@@ -129,7 +135,10 @@ bare_ui_kit_label_text_color(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, label.textColor);
     } else {
-      label.textColor = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "textColor", [UIColor class], &value)) return NULL;
+
+      label.textColor = value;
     }
   }
 
@@ -298,7 +307,6 @@ bare_ui_kit_label_line_break_mode_typed(js_value_t *receiver, int32_t bare_tag, 
   }
 }
 
-
 static js_value_t *
 bare_ui_kit_label_attributed_text(js_env_t *env, js_callback_info_t *info) {
   int err;
@@ -323,7 +331,10 @@ bare_ui_kit_label_attributed_text(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_foundation_bridge(env, state->registry, label.attributedText);
     } else {
-      label.attributedText = bare_foundation_to_object(env, state->registry, argv[1]);
+      id value;
+      if (!bare_ui_kit__read_nullable_object(env, state, argv[1], "attributedText", [NSAttributedString class], &value)) return NULL;
+
+      label.attributedText = value;
     }
   }
 

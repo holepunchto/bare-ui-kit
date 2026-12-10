@@ -17,22 +17,8 @@ declare class UIKitFontMetrics {
 
   static readonly defaultMetrics: UIKitFontMetrics
 
-  /** The metrics for a `FONT_TEXT_STYLE`. */
+  /** The metrics for a `Font.TextStyle`. */
   static metricsForTextStyle(textStyle: string): UIKitFontMetrics
-
-  static readonly FONT_TEXT_STYLE: {
-    readonly LARGE_TITLE: string
-    readonly TITLE1: string
-    readonly TITLE2: string
-    readonly TITLE3: string
-    readonly HEADLINE: string
-    readonly SUBHEADLINE: string
-    readonly BODY: string
-    readonly CALLOUT: string
-    readonly FOOTNOTE: string
-    readonly CAPTION1: string
-    readonly CAPTION2: string
-  }
 }
 
 export = UIKitFontMetrics

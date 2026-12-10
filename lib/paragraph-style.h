@@ -10,14 +10,24 @@ static js_value_t *
 bare_ui_kit_paragraph_style_init(js_env_t *env, js_callback_info_t *info) {
   int err;
 
+  size_t argc = 1;
+  js_value_t *argv[1];
+
   bare_ui_kit_state_t *state;
-  err = js_get_callback_info(env, info, NULL, NULL, NULL, (void **) &state);
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
+
+  assert(argc == 1);
+
+  bool mutable;
+  if (!bare_ui_kit__read_bool(env, argv[0], "mutable", &mutable)) return NULL;
 
   js_value_t *result;
 
   @autoreleasepool {
-    result = bare_foundation_bridge(env, state->registry, [[[NSMutableParagraphStyle alloc] init] autorelease]);
+    Class type = mutable ? [NSMutableParagraphStyle class] : [NSParagraphStyle class];
+
+    result = bare_foundation_bridge(env, state->registry, [[[type alloc] init] autorelease]);
   }
 
   return result;
@@ -42,7 +52,7 @@ bare_ui_kit_paragraph_style_alignment(js_env_t *env, js_callback_info_t *info) {
   js_value_t *result = NULL;
 
   @autoreleasepool {
-    NSMutableParagraphStyle *style = (__bridge NSMutableParagraphStyle *) handle;
+    NSParagraphStyle *style = (__bridge NSParagraphStyle *) handle;
 
     if (argc == 1) {
       err = js_create_int32(env, (int32_t) style.alignment, &result);
@@ -51,7 +61,7 @@ bare_ui_kit_paragraph_style_alignment(js_env_t *env, js_callback_info_t *info) {
       int32_t alignment;
       if (!bare_ui_kit__read_int32(env, argv[1], "alignment", &alignment)) return NULL;
 
-      style.alignment = (NSTextAlignment) alignment;
+      ((NSMutableParagraphStyle *) style).alignment = (NSTextAlignment) alignment;
     }
   }
 
@@ -77,7 +87,7 @@ bare_ui_kit_paragraph_style_line_break_mode(js_env_t *env, js_callback_info_t *i
   js_value_t *result = NULL;
 
   @autoreleasepool {
-    NSMutableParagraphStyle *style = (__bridge NSMutableParagraphStyle *) handle;
+    NSParagraphStyle *style = (__bridge NSParagraphStyle *) handle;
 
     if (argc == 1) {
       err = js_create_int32(env, (int32_t) style.lineBreakMode, &result);
@@ -86,7 +96,7 @@ bare_ui_kit_paragraph_style_line_break_mode(js_env_t *env, js_callback_info_t *i
       int32_t mode;
       if (!bare_ui_kit__read_int32(env, argv[1], "lineBreakMode", &mode)) return NULL;
 
-      style.lineBreakMode = (NSLineBreakMode) mode;
+      ((NSMutableParagraphStyle *) style).lineBreakMode = (NSLineBreakMode) mode;
     }
   }
 

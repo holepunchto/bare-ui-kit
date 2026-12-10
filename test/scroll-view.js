@@ -5,8 +5,8 @@ const { open, Pointer } = require('./helpers')
 function scroll(t) {
   const { controller } = open(t)
 
-  const scrollView = new ScrollView({ width: 200, height: 100 })
-  scrollView.contentInsetAdjustmentBehavior = ScrollView.CONTENT_INSET_ADJUSTMENT_BEHAVIOR.NEVER
+  const scrollView = new ScrollView(0, 0, 200, 100)
+  scrollView.contentInsetAdjustmentBehavior = ScrollView.ContentInsetAdjustmentBehavior.Never
   scrollView.contentSize = { width: 200, height: 1000 }
 
   controller.view.addSubview(scrollView)
@@ -25,7 +25,7 @@ test('emits when scrolled', (t) => {
 
   const offsets = []
 
-  scrollView.on('didScroll', (offset) => offsets.push(offset))
+  scrollView.on('didScroll', () => offsets.push(scrollView.contentOffset))
   scrollView.contentOffset = { x: 0, y: 300 }
 
   t.deepStrictEqual(offsets, [{ x: 0, y: 300 }], 'offset')
@@ -40,9 +40,9 @@ test('scrolls a scroll view with the pointer', async (t) => {
 
   t.teardown(() => pointer.destroy())
 
-  const scrollView = new ScrollView({ x: 40, y: 100, width: 200, height: 300 })
+  const scrollView = new ScrollView(40, 100, 200, 300)
 
-  scrollView.contentInsetAdjustmentBehavior = ScrollView.CONTENT_INSET_ADJUSTMENT_BEHAVIOR.NEVER
+  scrollView.contentInsetAdjustmentBehavior = ScrollView.ContentInsetAdjustmentBehavior.Never
   scrollView.contentSize = { width: 200, height: 1000 }
 
   root.addSubview(scrollView)

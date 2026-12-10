@@ -1,9 +1,9 @@
 const { test } = require('bare-tap')
-const { Color, View } = require('..')
+const { Color, View, UserInterfaceStyle } = require('..')
 const { open, Pointer, afterAnimationFrame } = require('./helpers')
 
 test('sets the frame and bounds', (t) => {
-  const view = new View({ x: 10, y: 20, width: 30, height: 40 })
+  const view = new View(10, 20, 30, 40)
 
   t.deepStrictEqual(view.frame, { x: 10, y: 20, width: 30, height: 40 }, 'initial frame')
   t.deepStrictEqual(view.bounds, { x: 0, y: 0, width: 30, height: 40 }, 'initial bounds')
@@ -16,6 +16,16 @@ test('sets the frame and bounds', (t) => {
 
   t.deepStrictEqual(view.bounds, { x: 5, y: 6, width: 3, height: 4 }, 'bounds')
   t.deepStrictEqual(view.frame, { x: 1, y: 2, width: 3, height: 4 }, 'frame unchanged')
+})
+
+test('takes every field of a struct', (t) => {
+  const view = new View()
+
+  t.throws(() => {
+    view.frame = { x: 1, y: 2, width: 3 }
+  }, TypeError)
+
+  t.throws(() => new View(1, 2), TypeError)
 })
 
 test('builds a hierarchy', (t) => {
@@ -75,8 +85,8 @@ test('moves a view to another superview', (t) => {
 })
 
 test('converts points between views', (t) => {
-  const parent = new View({ width: 200, height: 200 })
-  const child = new View({ x: 30, y: 40, width: 50, height: 50 })
+  const parent = new View(0, 0, 200, 200)
+  const child = new View(30, 40, 50, 50)
 
   parent.addSubview(child)
 
@@ -85,7 +95,7 @@ test('converts points between views', (t) => {
 })
 
 test('sizes a view to fit', (t) => {
-  const view = new View({ width: 30, height: 40 })
+  const view = new View(0, 0, 30, 40)
 
   t.deepStrictEqual(view.sizeThatFits(100, 100), { width: 30, height: 40 })
 })
@@ -116,13 +126,36 @@ test('overrides the interface style', async (t) => {
   const { controller } = open(t)
   const view = controller.view
 
-  view.overrideUserInterfaceStyle = View.USER_INTERFACE_STYLE.DARK
+  const changes = []
 
-  t.equal(view.overrideUserInterfaceStyle, View.USER_INTERFACE_STYLE.DARK, 'override')
+  const registration = view.registerForTraitChangesWithHandler(
+    ['UITraitUserInterfaceStyle'],
+    (changed, previous) => changes.push([changed, previous.userInterfaceStyle])
+  )
+
+  view.overrideUserInterfaceStyle = UserInterfaceStyle.Dark
+
+  t.equal(view.overrideUserInterfaceStyle, UserInterfaceStyle.Dark, 'override')
 
   await afterAnimationFrame()
 
-  t.equal(view.userInterfaceStyle, View.USER_INTERFACE_STYLE.DARK, 'effective')
+  t.equal(view.traitCollection.userInterfaceStyle, UserInterfaceStyle.Dark, 'effective')
+  t.equal(changes.length, 1, 'reported')
+  t.ok(changes[0][0] === view, 'to the view')
+  t.notEqual(changes[0][1], UserInterfaceStyle.Dark, 'with the previous traits')
+
+  view.unregisterForTraitChanges(registration)
+  view.overrideUserInterfaceStyle = UserInterfaceStyle.Light
+
+  await afterAnimationFrame()
+
+  t.equal(changes.length, 1, 'not after unregistering')
+})
+
+test('registers only for traits that exist', (t) => {
+  const view = new View()
+
+  t.throws(() => view.registerForTraitChangesWithHandler(['NoSuchTrait'], () => {}), TypeError)
 })
 
 test('touches a view with the pointer', async (t) => {
@@ -132,17 +165,22 @@ test('touches a view with the pointer', async (t) => {
 
   t.teardown(() => pointer.destroy())
 
-  const view = new View({ x: 40, y: 100, width: 100, height: 80 })
+  const view = new View(40, 100, 100, 80)
 
   root.addSubview(view)
 
   const events = []
-  const pointers = new Set()
+  const touches = new Set()
 
   for (const name of ['touchesBegan', 'touchesMoved', 'touchesEnded']) {
-    view.on(name, ({ x, y, pointerId }) => {
+    view.on(name, (changed, event) => {
+      t.equal(changed.length, 1, 'one changed touch')
+      t.ok(event.allTouches.includes(changed[0]), 'in the event')
+
+      const { x, y } = changed[0].locationInView(view)
+
       events.push([name, x, y])
-      pointers.add(pointerId)
+      touches.add(changed[0])
     })
   }
 
@@ -161,5 +199,5 @@ test('touches a view with the pointer', async (t) => {
     ],
     'events'
   )
-  t.equal(pointers.size, 1, 'one touch')
+  t.equal(touches.size, 1, 'the same touch throughout')
 })

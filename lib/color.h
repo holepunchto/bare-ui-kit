@@ -208,9 +208,8 @@ bare_ui_kit_color_with_alpha_component(js_env_t *env, js_callback_info_t *info) 
   return result;
 }
 
-// A colour that has no RGBA value, such as a pattern, reports zeroes.
 static js_value_t *
-bare_ui_kit_color_components_into(js_env_t *env, js_callback_info_t *info) {
+bare_ui_kit_color_get_red_into(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 3;
@@ -237,50 +236,84 @@ bare_ui_kit_color_components_into(js_env_t *env, js_callback_info_t *info) {
     return NULL;
   }
 
+  js_value_t *result;
+
   @autoreleasepool {
     UIColor *color = (__bridge UIColor *) handle;
 
-    CGFloat red = 0, green = 0, blue = 0, alpha = 0;
+    CGFloat red, green, blue, alpha;
 
-    [color getRed:&red green:&green blue:&blue alpha:&alpha];
+    BOOL converted = [color getRed:&red green:&green blue:&blue alpha:&alpha];
 
-    out[0] = red;
-    out[1] = green;
-    out[2] = blue;
-    out[3] = alpha;
+    if (converted) {
+      out[0] = red;
+      out[1] = green;
+      out[2] = blue;
+      out[3] = alpha;
+    }
+
+    err = js_get_boolean(env, converted, &result);
+    assert(err == 0);
   }
 
-  return NULL;
+  return result;
 }
 
-static void
-bare_ui_kit_color_components_into_typed(js_value_t *receiver, int32_t bare_tag, js_value_t *bare_buffer, uint32_t bare_offset, js_typed_callback_info_t *info) {
+// The color is a Core Graphics object, which crosses as a tag for
+// `bare-core-graphics` to wrap.
+static js_value_t *
+bare_ui_kit_color_cg_color(js_env_t *env, js_callback_info_t *info) {
   int err;
 
-  bare_ui_kit_state_t *state;
+  size_t argc = 1;
+  js_value_t *argv[1];
 
-  js_env_t *env;
-  err = js_get_typed_callback_info(info, &env, (void **) &state);
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  id bare_object = bare_foundation_object(state->registry, bare_tag);
+  assert(argc == 1);
 
-  if (bare_object == nil) return;
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
 
-  double *out;
-
-  if (!bare_ui_kit__buffer(env, bare_buffer, bare_offset, 4, &out)) return;
+  js_value_t *result;
 
   @autoreleasepool {
-    UIColor *color = (UIColor *) bare_object;
-
-    CGFloat red = 0, green = 0, blue = 0, alpha = 0;
-
-    [color getRed:&red green:&green blue:&blue alpha:&alpha];
-
-    out[0] = red;
-    out[1] = green;
-    out[2] = blue;
-    out[3] = alpha;
+    result = bare_foundation_bridge(env, state->registry, (__bridge id) ((__bridge UIColor *) handle).CGColor);
   }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_color_with_cg_color(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  void *color;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "cgColor", &color) < 0) return NULL;
+
+  if (CFGetTypeID((CFTypeRef) color) != CGColorGetTypeID()) {
+    err = js_throw_type_error(env, NULL, "Expected 'cgColor' to be a color");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    result = bare_foundation_bridge(env, state->registry, [UIColor colorWithCGColor:(CGColorRef) color]);
+  }
+
+  return result;
 }
