@@ -2,75 +2,41 @@
 
 ## What this is
 
-`bare-ui-kit` can run an app's code without its UI in an iOS app extension. A worklet is a Bare instance with a bundle of its own, no windows and no views. The first supported extension point is the notification service.
+`bare-ui-kit` can run an app's code without its UI in an iOS app extension. A worklet is a Bare instance with a bundle of its own, no windows and no views.
 
 This document describes the runtime contract.
 
 ## The model
 
-An app has its main bundle and any number of named worklets. Each worklet has its own entry point, such as `push.js`, packed as `<name>.bundle` in the containing app.
+An app has its main bundle and any number of named worklets. Each worklet has its own entry point, packed as `<name>.bundle` in the containing app.
 
 Every trigger starts a fresh Bare instance. Instances share one JavaScript platform, so V8 starts only once per extension process. Requests are serialized within that process.
 
 Before loading the bundle, the extension publishes a worklet handle as `bare.ios.worklet.v1`. The worklet learns why it started and reports completion through this handle.
 
-A worklet does not talk to the running app. It shares data with the app through the app group container exposed as `storage.path`.
+A worklet does not talk to the running app.
 
 ## The worklet API
-
-Here is an example with a notification service extension:
 
 ```js
 const { trigger, finish } = require('bare-ui-kit/worklet')
 
-const content = trigger.request.content
-
-finish({
-  content: {
-    title: `${content.title} [worklet]`
-  }
-})
+finish()
 ```
 
 Requiring this module outside a worklet throws `ERR_WORKLET_UNAVAILABLE`.
 
 ### `trigger`
 
-A plain, JSON-compatible snapshot of the extension request. The extension point defines its shape.
-
-For a notification service extension:
-
-```js
-{
-  extensionPoint: 'com.apple.usernotifications.service',
-  request: {
-    identifier,
-    content: {
-      title,
-      subtitle,
-      body,
-      badge,
-      userInfo
-    }
-  }
-}
-```
+The trigger supplied by the extension point. The package that owns the extension point defines its API, following [the binding conventions](conventions.md). The worklet runtime does not define a serialized representation of its own.
 
 ### `finish(result?)`
 
 Answers the host request and ends the worklet instance. The shared platform and extension process stay alive.
 
-For a notification service extension, `result` can contain a `content` object. Its `title`, `subtitle`, `body`, `badge` and `userInfo` fields replace the corresponding fields of the original content. Other fields are left alone.
+The extension point defines the accepted result and how it is applied, using the same bindings and conventions as the trigger. With no result, the extension point provides its default answer. If the extension reaches its deadline, it stops the instance and completes the host request through the extension point's timeout path.
 
-With no result, or when the extension reaches its deadline, the host receives the best available content. A timeout stops the instance before answering.
-
-A second call throws `ERR_WORKLET_FINISHED`. A result that is not JSON-compatible, or one the extension point rejects, throws `ERR_WORKLET_RESULT`; the request stays open and `finish()` may be called again.
-
-### `storage.path`
-
-The path of the app group container shared with the containing app. The extension reads the group identifier from `BareApplicationGroupIdentifier` in its `Info.plist` and resolves it with `containerURLForSecurityApplicationGroupIdentifier:`.
-
-A missing or unavailable group throws `ERR_WORKLET_STORAGE`. No other directory is substituted.
+A second call throws `ERR_WORKLET_FINISHED`. If the extension point rejects the result, `finish()` throws `ERR_WORKLET_RESULT`; the request stays open and `finish()` may be called again.
 
 ## The extension program
 
@@ -78,11 +44,11 @@ The runtime ships a second executable, `bare-extension`, for each iOS prebuild t
 
 Apple selects an extension's principal class by name before any JavaScript runs. Each supported extension point therefore has a small principal class compiled into this program. The class adapts the platform request to the generic worklet machinery; it contains no feature logic. Features ship JavaScript worklets, not principal classes.
 
-The notification service point is registered as:
+The runtime exposes the supported points and their classes:
 
 ```js
 extension.points = {
-  'com.apple.usernotifications.service': 'BareNotificationService'
+  '<extension point identifier>': '<principal class>'
 }
 ```
 
@@ -99,16 +65,16 @@ The configuration is:
 ```js
 module.exports = {
   worklets: {
-    push: './push.js'
+    example: './worklet.js'
   },
   ios: {
     extensions: [
       {
-        name: 'push',
-        extensionPoint: 'com.apple.usernotifications.service',
-        worklet: 'push',
-        entitlements: './push.entitlements',
-        provisioningProfile: './push.mobileprovision'
+        name: 'example',
+        extensionPoint: '<extension point identifier>',
+        worklet: 'example',
+        entitlements: './extension.entitlements',
+        provisioningProfile: './extension.mobileprovision'
       }
     ]
   }
