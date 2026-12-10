@@ -43,7 +43,7 @@
   "dependencies": {
     "bare-core-animation": "^0.2.0",
     "bare-core-graphics": "^0.1.0",
-    "bare-events": "^2.8.2",
+    "bare-events": "^2.10.3",
     "bare-foundation": "^0.2.0",
     "bare-foundation-registry": "^0.2.0",
     "require-asset": "^1.1.0"
