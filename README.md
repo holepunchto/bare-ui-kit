@@ -47,6 +47,8 @@ bare-build --host ios-arm64 --runtime bare-ui-kit/runtime --identifier com.examp
 
 Objects that have events, such as views, text fields and switches, emit them as ordinary events. UIKit is only asked to report an event while something listens to it.
 
+For running app code without UI in a notification service extension, see [Worklets](docs/worklets.md).
+
 ## License
 
 Apache-2.0
