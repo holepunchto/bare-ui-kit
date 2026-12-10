@@ -19,11 +19,12 @@ bare_ui_kit_image_with_contents_of_file(js_env_t *env, js_callback_info_t *info)
 
   assert(argc == 1);
 
-  NSString *path = bare_ui_kit__to_string(env, argv[0]);
-
   js_value_t *result;
 
   @autoreleasepool {
+    NSString *path;
+    if (!bare_ui_kit__read_string(env, argv[0], "path", &path)) return NULL;
+
     result = bare_foundation_bridge(env, state->registry, [UIImage imageWithContentsOfFile:path]);
   }
 
@@ -43,11 +44,12 @@ bare_ui_kit_image_named(js_env_t *env, js_callback_info_t *info) {
 
   assert(argc == 1);
 
-  NSString *name = bare_ui_kit__to_string(env, argv[0]);
-
   js_value_t *result;
 
   @autoreleasepool {
+    NSString *name;
+    if (!bare_ui_kit__read_string(env, argv[0], "name", &name)) return NULL;
+
     result = bare_foundation_bridge(env, state->registry, [UIImage imageNamed:name]);
   }
 

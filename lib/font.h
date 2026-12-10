@@ -110,7 +110,8 @@ bare_ui_kit_font_with_name(js_env_t *env, js_callback_info_t *info) {
   js_value_t *result;
 
   @autoreleasepool {
-    NSString *name = bare_ui_kit__to_string(env, argv[0]);
+    NSString *name;
+    if (!bare_ui_kit__read_string(env, argv[0], "name", &name)) return NULL;
 
     result = bare_foundation_bridge(env, state->registry, [UIFont fontWithName:name size:size]);
   }

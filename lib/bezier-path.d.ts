@@ -1,7 +1,12 @@
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
+import CoreGraphicsPath = require('bare-core-graphics/path')
 
 /** A path made of lines and curves, as a `UIBezierPath`. */
 interface UIKitBezierPath {
+  /** The path as a Core Graphics path. */
+  get CGPath(): CoreGraphicsPath
+  set CGPath(path: Wrapper)
+
   moveToPoint(x: number, y: number): this
 
   addLineToPoint(x: number, y: number): this

@@ -126,18 +126,18 @@ view.convertPointToView(10, 10, null)
 
 An argument can be left out only where UIKit has a method without it, as above. UIKit has no `endEditing` without its argument, so `endEditing(true)` always takes it.
 
-A method with out parameters returns an object keyed by their names, with what the method returns as `result`. Where the return value only says whether the out parameters were filled, the object holds the out parameters alone, and the method returns `null` instead when it fails.
+A method with out parameters returns an object keyed by their names, with what the method returns, if anything, as `result`. Where the return value only says whether the out parameters were filled, the object holds the out parameters alone, and the method returns `null` instead when it fails.
 
 ```js
 // getRed:green:blue:alpha:
 const { red, green, blue, alpha } = color.getRed()
 ```
 
-A completion block is a function argument in the same place, and `null` where UIKit takes `nil`. A block that UIKit calls more than once, such as the handler of a trait change registration, is a function too.
+A completion handler that UIKit calls once, when the work is done, is not an argument. The method returns a promise instead, which resolves with the argument of the handler, and rejects with its `NSError` where it has one. A handler that UIKit calls more than once stays a function argument.
 
 ```js
 // presentViewController:animated:completion:
-controller.presentViewController(alert, true, () => {})
+await controller.presentViewController(alert, true)
 
 // actionWithTitle:style:handler:
 AlertAction.actionWithTitle('OK', AlertAction.Style.Default, (action) => {})
@@ -149,7 +149,7 @@ An instance method that returns nothing in UIKit returns the object it was calle
 label.sizeToFit().setNeedsDisplay()
 ```
 
-An argument of the wrong type throws a `TypeError` before UIKit is called. That includes an object of the wrong class, and `null` where UIKit does not take `nil`, which is wherever Swift's type for it is not optional.
+An argument of the wrong type throws a `TypeError` before UIKit is called. That includes an object of the wrong class, and `null` where UIKit does not take `nil`, which is wherever Swift's type for it is not optional. Only `null` stands for `nil`, so `undefined` throws.
 
 ```js
 view.addSubview(Color.systemRedColor) // throws
@@ -189,6 +189,8 @@ field.on('change', () => field.text)
 ```
 
 UIKit is only asked to report an event while something listens to it.
+
+A listener that throws is reported as an uncaught exception, which Bare's `uncaughtException` event can catch.
 
 Only an object that this module creates can report events. One that UIKit creates, such as the view of a view controller before one is assigned, has nothing to report, so listening to it does nothing.
 
@@ -248,6 +250,15 @@ const string = new AttributedString('Hello', {
   [AttributedStringKey.Font]: Font.systemFontOfSize(17),
   [AttributedStringKey.UnderlineStyle]: UnderlineStyle.Single
 })
+```
+
+A layer comes back as the wrapper of `bare-core-animation`. A path and a color of Core Graphics cross both ways as the wrappers of `bare-core-graphics`.
+
+```js
+view.layer.cornerRadius = 8
+view.layer.backgroundColor = Color.systemRedColor.CGColor
+
+const path = new BezierPath().moveToPoint(0, 0).addLineToPoint(100, 100).CGPath
 ```
 
 A name keeps UIKit's casing, acronyms included: `URL` and `nativeBounds`.

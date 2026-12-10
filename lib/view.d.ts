@@ -1,4 +1,5 @@
 import EventEmitter from 'bare-events'
+import CoreAnimationLayer = require('bare-core-animation/layer')
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
 import UIKitColor = require('./color')
 import UIKitWindow = require('./window')
@@ -42,6 +43,9 @@ interface UIKitView<
 
   /** How far the safe area is inset from each edge of the view. */
   readonly safeAreaInsets: UIKitView.Insets
+
+  /** The Core Animation layer of the view. */
+  readonly layer: CoreAnimationLayer
 
   readonly superview: UIKitView | null
 

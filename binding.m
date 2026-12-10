@@ -94,6 +94,8 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("colorWhite", bare_ui_kit_color_white)
   V("colorWithAlphaComponent", bare_ui_kit_color_with_alpha_component)
   V("colorGetRedInto", bare_ui_kit_color_get_red_into)
+  V("colorCGColor", bare_ui_kit_color_cg_color)
+  V("colorWithCGColor", bare_ui_kit_color_with_cg_color)
 
   V("fontSystemFont", bare_ui_kit_font_system_font)
   V("fontBoldSystemFont", bare_ui_kit_font_bold_system_font)
@@ -189,6 +191,7 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("textViewScrollEnabled", bare_ui_kit_text_view_scroll_enabled)
 
   V("bezierPathInit", bare_ui_kit_bezier_path_init)
+  V("bezierPathCGPath", bare_ui_kit_bezier_path_cg_path)
   V("bezierPathMoveTo", bare_ui_kit_bezier_path_move_to)
   V("bezierPathLineTo", bare_ui_kit_bezier_path_line_to)
   V("bezierPathCurveTo", bare_ui_kit_bezier_path_curve_to)
@@ -295,6 +298,7 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
   V("viewIsFirstResponder", bare_ui_kit_view_is_first_responder)
 
   V("viewInit", bare_ui_kit_view_init)
+  V("viewLayer", bare_ui_kit_view_layer)
   T(
     "viewFrame",
     bare_ui_kit_view_frame,
@@ -556,10 +560,7 @@ bare_ui_kit_exports(js_env_t *env, js_value_t *exports) {
 
 #define S(name, str) \
   { \
-    js_value_t *val; \
-    err = js_create_string_utf8(env, (const utf8_t *) [str UTF8String], -1, &val); \
-    assert(err == 0); \
-    err = js_set_named_property(env, exports, name, val); \
+    err = js_set_named_property(env, exports, name, bare_ui_kit__from_string(env, str)); \
     assert(err == 0); \
   }
 

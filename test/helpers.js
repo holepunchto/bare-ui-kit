@@ -26,7 +26,7 @@ const links = new Set()
 // ticks before the changes made since the last tick are committed, so they are
 // part of the frame that follows.
 exports.afterAnimationFrame = function afterAnimationFrame() {
-  const link = new DisplayLink()
+  const link = DisplayLink.displayLinkWithTarget()
 
   let frames = 2
 

@@ -258,3 +258,62 @@ bare_ui_kit_color_get_red_into(js_env_t *env, js_callback_info_t *info) {
 
   return result;
 }
+
+// The color is a Core Graphics object, which crosses as a tag for
+// `bare-core-graphics` to wrap.
+static js_value_t *
+bare_ui_kit_color_cg_color(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    result = bare_foundation_bridge(env, state->registry, (__bridge id) ((__bridge UIColor *) handle).CGColor);
+  }
+
+  return result;
+}
+
+static js_value_t *
+bare_ui_kit_color_with_cg_color(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  void *color;
+  if (bare_foundation_read_tag(env, state->registry, argv[0], "cgColor", &color) < 0) return NULL;
+
+  if (CFGetTypeID((CFTypeRef) color) != CGColorGetTypeID()) {
+    err = js_throw_type_error(env, NULL, "Expected 'cgColor' to be a color");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    result = bare_foundation_bridge(env, state->registry, [UIColor colorWithCGColor:(CGColorRef) color]);
+  }
+
+  return result;
+}

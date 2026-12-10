@@ -47,7 +47,10 @@ bare_ui_kit_pasteboard_string(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_ui_kit__from_string(env, pasteboard.string);
     } else {
-      pasteboard.string = bare_ui_kit__to_string(env, argv[1]);
+      NSString *string;
+      if (!bare_ui_kit__read_nullable_string(env, argv[1], "string", &string)) return NULL;
+
+      pasteboard.string = string;
     }
   }
 

@@ -376,7 +376,10 @@ bare_ui_kit_text_field_text(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_ui_kit__from_string(env, text_field.text);
     } else {
-      text_field.text = bare_ui_kit__to_string(env, argv[1]);
+      NSString *text;
+      if (!bare_ui_kit__read_nullable_string(env, argv[1], "text", &text)) return NULL;
+
+      text_field.text = text;
     }
   }
 
@@ -407,7 +410,10 @@ bare_ui_kit_text_field_placeholder(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_ui_kit__from_string(env, text_field.placeholder);
     } else {
-      text_field.placeholder = bare_ui_kit__to_string(env, argv[1]);
+      NSString *placeholder;
+      if (!bare_ui_kit__read_nullable_string(env, argv[1], "placeholder", &placeholder)) return NULL;
+
+      text_field.placeholder = placeholder;
     }
   }
 

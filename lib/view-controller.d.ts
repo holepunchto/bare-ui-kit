@@ -11,15 +11,14 @@ interface UIKitViewController<
 
   readonly presentedViewController: UIKitViewController | null
 
-  /** Show `viewControllerToPresent` over this one. */
-  presentViewController(
-    viewControllerToPresent: Wrapper,
-    animated: boolean,
-    completion: (() => void) | null
-  ): this
+  /** Show `viewControllerToPresent` over this one. Resolves once it is shown. */
+  presentViewController(viewControllerToPresent: Wrapper, animated: boolean): Promise<void>
 
-  /** Close the controller this one presented, or this one if it was presented. */
-  dismissViewControllerAnimated(animated: boolean, completion: (() => void) | null): this
+  /**
+   * Close the controller this one presented, or this one if it was presented. Resolves once it is
+   * closed.
+   */
+  dismissViewControllerAnimated(animated: boolean): Promise<void>
 
   readonly [tag]: number
 

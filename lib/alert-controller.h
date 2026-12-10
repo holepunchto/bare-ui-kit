@@ -30,7 +30,7 @@ bare_ui_kit_alert_action_init(js_env_t *env, js_callback_info_t *info) {
   @autoreleasepool {
     BareFunction *handler = nil;
 
-    if (!bare_ui_kit__is_nullish(env, argv[2])) {
+    if (!bare_ui_kit__is_null(env, argv[2])) {
       handler = bare_ui_kit__function(env, argv[2], "handler");
 
       if (handler == nil) return NULL;

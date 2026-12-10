@@ -1,7 +1,11 @@
 import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
+import CoreGraphicsColor = require('bare-core-graphics/color')
 
 /** A colour, as a `UIColor`. System colours follow light and dark mode. */
 interface UIKitColor {
+  /** The colour as a Core Graphics colour. */
+  readonly CGColor: CoreGraphicsColor
+
   /**
    * `getRed:green:blue:alpha:`. The components of the colour, or `null` if it cannot be converted
    * to them, such as a pattern.
@@ -29,6 +33,9 @@ declare class UIKitColor {
   ): UIKitColor
 
   static colorWithWhite(white: number, alpha: number): UIKitColor
+
+  /** A colour from a Core Graphics colour of this or another addon. */
+  static colorWithCGColor(cgColor: Wrapper): UIKitColor
 
   static readonly blackColor: UIKitColor
 

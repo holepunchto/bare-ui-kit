@@ -10,6 +10,7 @@
 #import <UIKit/UIKit.h>
 
 #import "registry.h"
+#import "values.h"
 
 // What the addon keeps between calls. It belongs to one instantiation, because
 // an addon can be loaded more than once in a process. Bindings reach it through
@@ -146,6 +147,8 @@ bare_ui_kit__buffer(js_env_t *env, js_value_t *value, uint32_t offset, uint32_t 
   return true;
 }
 
+// Strings cross as UTF-16, which is what both sides hold. `UTF8String` would
+// be `NULL` for a string with an unpaired surrogate.
 static js_value_t *
 bare_ui_kit__from_string(js_env_t *env, NSString *string) {
   int err;
@@ -156,48 +159,28 @@ bare_ui_kit__from_string(js_env_t *env, NSString *string) {
     err = js_get_null(env, &result);
     assert(err == 0);
   } else {
-    err = js_create_string_utf8(env, (const utf8_t *) [string UTF8String], -1, &result);
+    NSUInteger len = string.length;
+
+    unichar *data = malloc((len > 0 ? len : 1) * sizeof(unichar));
+
+    [string getCharacters:data range:NSMakeRange(0, len)];
+
+    err = js_create_string_utf16le(env, (const utf16_t *) data, len, &result);
     assert(err == 0);
+
+    free(data);
   }
 
   return result;
 }
 
-static NSString *
-bare_ui_kit__to_string(js_env_t *env, js_value_t *value) {
-  int err;
-
-  js_value_type_t type;
-  err = js_typeof(env, value, &type);
-  assert(err == 0);
-
-  if (type == js_null || type == js_undefined) return nil;
-
-  size_t len;
-  err = js_get_value_string_utf8(env, value, NULL, 0, &len);
-  assert(err == 0);
-
-  len += 1 /* NULL */;
-
-  char *data = malloc(len);
-
-  err = js_get_value_string_utf8(env, value, (utf8_t *) data, len, &len);
-  assert(err == 0);
-
-  NSString *result = [NSString stringWithUTF8String:data];
-
-  free(data);
-
-  return result;
-}
-
 static bool
-bare_ui_kit__is_nullish(js_env_t *env, js_value_t *value) {
+bare_ui_kit__is_null(js_env_t *env, js_value_t *value) {
   js_value_type_t type;
   int err = js_typeof(env, value, &type);
   assert(err == 0);
 
-  return type == js_null || type == js_undefined;
+  return type == js_null;
 }
 
 static bool
@@ -215,15 +198,15 @@ bare_ui_kit__read_string(js_env_t *env, js_value_t *value, const char *name, NSS
     return false;
   }
 
-  *result = bare_ui_kit__to_string(env, value);
+  *result = bare_foundation_to_string(env, value);
 
   return true;
 }
 
-// A string, or `nil` for `null` and `undefined`.
+// A string, or `nil` for `null`.
 static bool
 bare_ui_kit__read_nullable_string(js_env_t *env, js_value_t *value, const char *name, NSString **result) {
-  if (!bare_ui_kit__is_nullish(env, value)) return bare_ui_kit__read_string(env, value, name, result);
+  if (!bare_ui_kit__is_null(env, value)) return bare_ui_kit__read_string(env, value, name, result);
 
   *result = nil;
 
@@ -251,13 +234,9 @@ bare_ui_kit__read_array(js_env_t *env, js_value_t *value, const char *name, uint
   return true;
 }
 
-static js_value_t *
-bare_ui_kit__element(js_env_t *env, js_value_t *array, uint32_t index) {
-  js_value_t *result;
-  int err = js_get_element(env, array, index, &result);
-  assert(err == 0);
-
-  return result;
+static bool
+bare_ui_kit__element(js_env_t *env, js_value_t *array, uint32_t index, js_value_t **result) {
+  return js_get_element(env, array, index, result) == 0;
 }
 
 // An object that is a `type`.
@@ -274,7 +253,7 @@ bare_ui_kit__read_object(js_env_t *env, bare_ui_kit_state_t *state, js_value_t *
 // An object that is a `type`, or `nil` for `null` and `undefined`.
 static bool
 bare_ui_kit__read_nullable_object(js_env_t *env, bare_ui_kit_state_t *state, js_value_t *value, const char *name, Class type, id *result) {
-  if (!bare_ui_kit__is_nullish(env, value)) return bare_ui_kit__read_object(env, state, value, name, type, result);
+  if (!bare_ui_kit__is_null(env, value)) return bare_ui_kit__read_object(env, state, value, name, type, result);
 
   *result = nil;
 
@@ -290,7 +269,7 @@ bare_ui_kit__read_class(js_env_t *env, js_value_t *value, const char *name, Clas
   Class type = NSClassFromString(string);
 
   if (type == nil) {
-    int err = js_throw_type_errorf(env, NULL, "Expected a class name for '%s', not '%s'", name, string.UTF8String);
+    int err = js_throw_type_errorf(env, NULL, "Expected a class name for '%s', not '%s'", name, string.UTF8String ?: "");
     assert(err == 0);
 
     return false;
@@ -436,10 +415,29 @@ bare_ui_kit__from_objects(js_env_t *env, bare_ui_kit_state_t *state, NSArray *ob
   return result;
 }
 
+// A callback that throws while UIKit carries on must not leave an exception
+// pending. It is reported like an uncaught exception from any other callback,
+// and the return value says whether the call succeeded.
+static bool
+bare_ui_kit__settle(js_env_t *env, int err) {
+  if (err == 0) return true;
+
+  js_value_t *exception;
+  err = js_get_and_clear_last_exception(env, &exception);
+  assert(err == 0);
+
+  if (exception != NULL) {
+    err = js_fatal_exception(env, exception);
+    assert(err == 0);
+  }
+
+  return false;
+}
+
 static bool
 bare_ui_kit__handler(js_env_t *env, js_value_t *receiver, const char *name, js_value_t **result) {
   int err = js_get_named_property(env, receiver, name, result);
-  assert(err == 0);
+  if (!bare_ui_kit__settle(env, err)) return false;
 
   js_value_type_t type;
   err = js_typeof(env, *result, &type);
@@ -465,30 +463,11 @@ bare_ui_kit__emit(js_env_t *env, js_ref_t *ctx, const char *name) {
 
   if (receiver != NULL && bare_ui_kit__handler(env, receiver, name, &fn)) {
     err = js_call_function(env, receiver, fn, 0, NULL, NULL);
-    (void) err;
+    bare_ui_kit__settle(env, err);
   }
 
   err = js_close_handle_scope(env, scope);
   assert(err == 0);
-}
-
-// A callback that throws while UIKit carries on must not leave an exception
-// pending. It is reported like an uncaught exception from any other callback,
-// and the return value says whether the call succeeded.
-static bool
-bare_ui_kit__settle(js_env_t *env, int err) {
-  if (err == 0) return true;
-
-  js_value_t *exception;
-  err = js_get_and_clear_last_exception(env, &exception);
-  assert(err == 0);
-
-  if (exception != NULL) {
-    err = js_fatal_exception(env, exception);
-    assert(err == 0);
-  }
-
-  return false;
 }
 
 // Calls the method `name` of the wrapper of `ctx` with the arguments that
@@ -512,7 +491,7 @@ bare_ui_kit__emit_with(js_env_t *env, js_ref_t *ctx, const char *name, size_t ar
     arguments(argv);
 
     err = js_call_function(env, receiver, fn, argc, argv, NULL);
-    (void) err;
+    bare_ui_kit__settle(env, err);
   }
 
   err = js_close_handle_scope(env, scope);
@@ -559,23 +538,17 @@ bare_ui_kit__answer_boolean(js_env_t *env, js_ref_t *ctx, const char *name, size
 }
 
 // A completion block holds its function strongly until it has been called,
-// once. `NULL` for `null` and `undefined`.
+// once.
 static bool
 bare_ui_kit__read_completion(js_env_t *env, js_value_t *value, const char *name, js_ref_t **result) {
   int err;
-
-  if (bare_ui_kit__is_nullish(env, value)) {
-    *result = NULL;
-
-    return true;
-  }
 
   js_value_type_t type;
   err = js_typeof(env, value, &type);
   assert(err == 0);
 
   if (type != js_function) {
-    err = js_throw_type_errorf(env, NULL, "Expected a function or null for '%s'", name);
+    err = js_throw_type_errorf(env, NULL, "Expected a function for '%s'", name);
     assert(err == 0);
 
     return false;
@@ -615,8 +588,6 @@ bare_ui_kit__call(js_env_t *env, js_ref_t *ref, size_t argc, void (^arguments)(j
 
 static void
 bare_ui_kit__complete(js_env_t *env, js_ref_t *ref, size_t argc, void (^arguments)(js_value_t *argv[])) {
-  if (ref == NULL) return;
-
   bare_ui_kit__call(env, ref, argc, arguments);
 
   int err = js_delete_reference(env, ref);
@@ -696,7 +667,7 @@ bare_ui_kit__emit_replacement(js_env_t *env, js_ref_t *ctx, const char *name, in
     argv[2] = bare_ui_kit__from_string(env, string);
 
     err = js_call_function(env, receiver, fn, 3, argv, NULL);
-    (void) err;
+    bare_ui_kit__settle(env, err);
   }
 
   err = js_close_handle_scope(env, scope);
@@ -733,7 +704,7 @@ bare_ui_kit__emit_rect(js_env_t *env, js_ref_t *ctx, const char *name, CGRect re
     assert(err == 0);
 
     err = js_call_function(env, receiver, fn, 4, argv, NULL);
-    (void) err;
+    bare_ui_kit__settle(env, err);
   }
 
   err = js_close_handle_scope(env, scope);
@@ -764,7 +735,7 @@ bare_ui_kit__emit_point(js_env_t *env, js_ref_t *ctx, const char *name, double x
     assert(err == 0);
 
     err = js_call_function(env, receiver, fn, 2, argv, NULL);
-    (void) err;
+    bare_ui_kit__settle(env, err);
   }
 
   err = js_close_handle_scope(env, scope);

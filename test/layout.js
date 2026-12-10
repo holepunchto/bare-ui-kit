@@ -6,7 +6,7 @@ const { open, afterAnimationFrame } = require('./helpers')
 test('waits for a frame to be displayed', async (t) => {
   open(t)
 
-  const link = new DisplayLink()
+  const link = DisplayLink.displayLinkWithTarget()
   t.teardown(() => link.invalidate())
 
   let ticks = 0

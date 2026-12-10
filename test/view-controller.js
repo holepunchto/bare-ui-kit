@@ -22,11 +22,11 @@ test('presents and dismisses a controller', async (t) => {
 
   const presented = new ViewController()
 
-  await new Promise((resolve) => controller.presentViewController(presented, false, resolve))
+  await controller.presentViewController(presented, false)
 
   t.ok(controller.presentedViewController === presented, 'presented')
 
-  await new Promise((resolve) => controller.dismissViewControllerAnimated(false, resolve))
+  await controller.dismissViewControllerAnimated(false)
 
   t.equal(controller.presentedViewController, null, 'dismissed')
 })
@@ -46,4 +46,26 @@ test('emits after laying out its view', async (t) => {
   await afterAnimationFrame()
 
   t.equal(layouts, 1, 'after')
+})
+
+test('reports a listener that throws as an uncaught exception', async (t) => {
+  const { controller } = open(t)
+
+  await afterAnimationFrame()
+
+  const error = new Error('listener')
+  const caught = []
+
+  const onerror = (err) => caught.push(err)
+  Bare.on('uncaughtException', onerror)
+  t.teardown(() => Bare.off('uncaughtException', onerror))
+
+  controller.on('viewDidLayoutSubviews', () => {
+    throw error
+  })
+  controller.view.setNeedsLayout()
+
+  await afterAnimationFrame()
+
+  t.ok(caught.includes(error))
 })

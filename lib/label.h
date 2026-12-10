@@ -67,7 +67,10 @@ bare_ui_kit_label_text(js_env_t *env, js_callback_info_t *info) {
     if (argc == 1) {
       result = bare_ui_kit__from_string(env, label.text);
     } else {
-      label.text = bare_ui_kit__to_string(env, argv[1]);
+      NSString *text;
+      if (!bare_ui_kit__read_nullable_string(env, argv[1], "text", &text)) return NULL;
+
+      label.text = text;
     }
   }
 

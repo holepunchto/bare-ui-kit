@@ -211,8 +211,11 @@ bare_ui_kit_view_register_for_trait_changes(js_env_t *env, js_callback_info_t *i
     NSMutableArray *traits = [NSMutableArray arrayWithCapacity:len];
 
     for (uint32_t i = 0; i < len; i++) {
+      js_value_t *element;
+      if (!bare_ui_kit__element(env, argv[1], i, &element)) return NULL;
+
       Class trait;
-      if (!bare_ui_kit__read_class(env, bare_ui_kit__element(env, argv[1], i), "traits", &trait)) return NULL;
+      if (!bare_ui_kit__read_class(env, element, "traits", &trait)) return NULL;
 
       [traits addObject:trait];
     }
@@ -1490,4 +1493,33 @@ bare_ui_kit_view_safe_area_insets_into_typed(js_value_t *receiver, int32_t bare_
     out[2] = value.bottom;
     out[3] = value.right;
   }
+}
+
+// The layer is a Core Animation object, which crosses as a tag for
+// `bare-core-animation` to wrap.
+static js_value_t *
+bare_ui_kit_view_layer(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_ui_kit_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  bare_foundation_registry_t *registry = state->registry;
+
+  assert(argc == 1);
+
+  void *handle;
+  if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
+
+  js_value_t *result;
+
+  @autoreleasepool {
+    result = bare_foundation_bridge(env, registry, ((UIView *) handle).layer);
+  }
+
+  return result;
 }

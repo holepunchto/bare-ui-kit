@@ -8,7 +8,7 @@ interface UIKitFontDescriptor {
   /** The same font with `traits`, or `null` if it has no such variant. */
   fontDescriptorWithSymbolicTraits(traits: number): UIKitFontDescriptor | null
 
-  fontDescriptorWithFamily(family: string): UIKitFontDescriptor | null
+  fontDescriptorWithFamily(family: string): UIKitFontDescriptor
 
   readonly [tag]: number
 
