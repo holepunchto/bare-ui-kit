@@ -12,49 +12,50 @@ An app has its main bundle and any number of named worklets. Each worklet has it
 
 Every trigger starts a fresh Bare instance. Instances share one JavaScript platform, so V8 starts only once per extension process. Requests are serialized within that process.
 
-Before loading the bundle, the extension publishes a worklet handle as `bare.ios.worklet.v1`. The worklet learns why it started and reports completion through this handle.
+Before loading the bundle, the extension publishes a worklet handle as `bare.ios.worklet.v1`. The principal class reads this handle and exposes whatever API the worklet needs.
 
 A worklet does not talk to the running app.
 
-## The worklet API
+## Writing a worklet
+
+There is no generic worklet API. The module that provides the principal class defines the worklet's API.
+
+For example, `bare-user-notifications` can define its own current extension and events:
 
 ```js
-const { trigger, finish } = require('bare-ui-kit/worklet')
+const { NotificationServiceExtension } = require('bare-user-notifications')
 
-finish()
+const extension = NotificationServiceExtension.current
+
+extension.on('didReceiveNotificationRequest', (request, contentHandler) => {
+  const content = request.content.mutableCopy()
+
+  decrypt(content.userInfo.data).then(
+    (message) => {
+      content.title = message.sender
+      content.body = message.text
+      contentHandler(content)
+    },
+    () => contentHandler(request.content)
+  )
+})
+
+extension.on('serviceExtensionTimeWillExpire', () => {})
 ```
 
-Requiring this module outside a worklet throws `ERR_WORKLET_UNAVAILABLE`.
+`NotificationServiceExtension.current` and these events belong to `bare-user-notifications`. They illustrate one module's API, not a convention imposed on worklets.
 
-### `trigger`
-
-The trigger supplied by the extension point. The package that owns the extension point defines its API, following [the binding conventions](conventions.md). The worklet runtime does not define a serialized representation of its own.
-
-### `finish(result?)`
-
-Answers the host request and ends the worklet instance. The shared platform and extension process stay alive.
-
-The extension point defines the accepted result and how it is applied, using the same bindings and conventions as the trigger. With no result, the extension point provides its default answer. If the extension reaches its deadline, it stops the instance and completes the host request through the extension point's timeout path.
-
-A second call throws `ERR_WORKLET_FINISHED`. If the extension point rejects the result, `finish()` throws `ERR_WORKLET_RESULT`; the request stays open and `finish()` may be called again.
+The principal class also decides how its API answers the host and ends the instance. The runtime only manages the instance, including stopping it when the extension reaches its deadline.
 
 ## The extension program
 
-The runtime ships a second executable, `bare-extension`, for each iOS prebuild target. It enters through `NSExtensionMain`.
+The runtime provides a generic extension program. It enters through `NSExtensionMain` and contains no extension-point code and no UI bindings.
 
-Apple selects an extension's principal class by name before any JavaScript runs. Each supported extension point therefore has a small principal class compiled into this program. The class adapts the platform request to the generic worklet machinery; it contains no feature logic. Features ship JavaScript worklets, not principal classes.
-
-The runtime exposes the supported points and their classes:
-
-```js
-extension.points = {
-  '<extension point identifier>': '<principal class>'
-}
-```
+Apple selects an extension's principal class by name before any JavaScript runs. The package that provides the principal class also provides its native adapter and JavaScript bindings. `bare-build` includes them when it builds the extension; they are not loaded from the app's UI addon at runtime.
 
 The extension reads `BareWorkletName` from its own `Info.plist` and loads `<name>.bundle` from the containing app. Worklet bundles are not copied into the `.appex`.
 
-The program links the same JavaScript engine and exported symbols as the app runtime. Addons load from the containing app's `Frameworks` directory, so the extension ships no addon copies and cannot mix JavaScript engines.
+The program uses the same JavaScript engine and exported symbols as the app runtime. Addons load from the containing app's `Frameworks` directory, so the extension ships no addon copies and cannot mix JavaScript engines.
 
 The process uses a one-thread libuv pool and `optimize_for_memory`. Each instance starts with an 8 MiB JavaScript heap limit, which still needs validation against real extension memory use.
 
@@ -81,4 +82,6 @@ module.exports = {
 }
 ```
 
-For each worklet, `bare-build` packs `<name>.bundle`, wraps the entry so failures and an exit without `finish()` are reported, and links its addons together with the app's.
+For each worklet, `bare-build` packs `<name>.bundle`, wraps the entry so failures and unfinished exits are reported, and links its addons together with the app's.
+
+For each extension, `bare-build` combines the generic program with the principal class and bindings selected for that extension.
