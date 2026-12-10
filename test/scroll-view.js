@@ -33,6 +33,18 @@ test('emits when scrolled', (t) => {
   t.equal(scrollView.bounds.y, 300, 'bounds')
 })
 
+test('emits to a listener added after removing every listener', (t) => {
+  const scrollView = scroll(t)
+
+  let scrolls = 0
+
+  scrollView.removeAllListeners()
+  scrollView.on('didScroll', () => scrolls++)
+  scrollView.contentOffset = { x: 0, y: 300 }
+
+  t.equal(scrolls, 1)
+})
+
 test('scrolls a scroll view with the pointer', async (t) => {
   const { controller } = open(t)
   const root = controller.view
