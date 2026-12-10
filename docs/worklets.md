@@ -43,7 +43,7 @@ extension.on('didReceiveNotificationRequest', (request, contentHandler) => {
 extension.on('serviceExtensionTimeWillExpire', () => {})
 ```
 
-`NotificationServiceExtension.current` and these events belong to `bare-user-notifications`. They illustrate one module's API, not a convention imposed on worklets.
+`NotificationServiceExtension.current` follows the [extension convention](conventions.md#extensions). The events are specific to `bare-user-notifications`; worklets do not have to use this API shape.
 
 The principal class also decides how its API answers the host and ends the instance. The runtime only manages the instance, including stopping it when the extension reaches its deadline.
 
