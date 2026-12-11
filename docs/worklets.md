@@ -45,7 +45,7 @@ extension.on('serviceExtensionTimeWillExpire', () => {})
 
 `NotificationServiceExtension.current` follows the [extension convention](conventions.md#extensions). The events are specific to `bare-user-notifications`; worklets do not have to use this API shape.
 
-The principal class also decides how its API answers the host and ends the instance. The runtime only manages the instance, including stopping it when the extension reaches its deadline.
+The principal class also decides how its API answers the host and ends the instance. The runtime only manages the instance.
 
 ## The extension program
 
