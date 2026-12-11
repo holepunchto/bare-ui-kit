@@ -24,12 +24,12 @@ A worklet does not talk to the running app.
 typedef struct bare_worklet_s bare_worklet_t;
 
 // Called once the instance has exited, on its own or after
-// `bare_worklet_terminate()`.
+// bare_worklet_terminate().
 typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
 
-// Start a worklet. `trigger` is published to the instance as
-// `bare.ios.worklet.v1` before its bundle loads, and `destroy` releases it
-// when the instance is torn down. `exit` is called with `data`.
+// Start a worklet. trigger is published to the instance as
+// bare.ios.worklet.v1 before its bundle loads, and destroy releases it
+// when the instance is torn down. exit is called with data.
 int
 bare_worklet_start(
   void *trigger,
