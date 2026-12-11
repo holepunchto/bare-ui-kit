@@ -2,7 +2,7 @@
 
 ## What this is
 
-`bare-ui-kit` can run an app's code without its UI in an iOS app extension. A worklet is a Bare instance with a bundle of its own, no windows and no views.
+A worklet is a Bare instance with a bundle of its own, no windows and no views. Native code starts one to run an app's code without its UI, for example from an app extension.
 
 This document describes the runtime contract.
 
@@ -10,17 +10,124 @@ This document describes the runtime contract.
 
 An app has its main bundle and any number of named worklets. Each worklet has its own entry point, packed as `<name>.bundle` in the containing app.
 
-Every trigger starts a fresh Bare instance. Instances share one JavaScript platform, so V8 starts only once per extension process. Requests are serialized within that process.
+A host is the native code that starts a worklet. It hands the worklet a trigger, an opaque pointer to whatever made it start, and decides when the worklet ends. The principal class of an app extension is one kind of host.
 
-The principal class passes itself to `bare_extension_start()`. Before loading the bundle, the extension program publishes that instance as `bare.ios.worklet.v1`, so a binding such as `NotificationServiceExtension.current` references the same instance.
+The runtime knows nothing about the trigger. It runs the instance, publishes the trigger to it, and tells the host when the instance exits.
+
+Every start runs a fresh Bare instance on a thread of its own. Instances share one JavaScript platform, so V8 starts only once per process. Starts are serialized within that process.
 
 A worklet does not talk to the running app.
 
-## Writing a worklet
+## The host API
 
-There is no generic worklet API. The module that provides the principal class defines the worklet's API.
+```c
+typedef struct bare_worklet_s bare_worklet_t;
 
-For example, `bare-user-notifications` can define its own current extension and events:
+// Called once the instance has exited, on its own or after
+// `bare_worklet_terminate()`.
+typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
+
+// Start a worklet. `trigger` is published to the instance as
+// `bare.ios.worklet.v1` before its bundle loads, and `destroy` releases it
+// when the instance is torn down. `exit` is called with `data`.
+int
+bare_worklet_start(
+  void *trigger,
+  bare_context_destroy_cb destroy,
+  bare_worklet_exit_cb exit,
+  void *data,
+  bare_worklet_t **result
+);
+
+// Ask the instance to exit. Any thread.
+void
+bare_worklet_terminate(bare_worklet_t *worklet);
+```
+
+The runtime has no deadline and no notion of an answer. A host that owes its caller an answer gives it, then calls `bare_worklet_terminate()`. If the instance exits first, the host answers from `exit`.
+
+## Reaching JavaScript
+
+There is no generic worklet API in JavaScript. The module that owns the trigger defines it: its addon reads `bare.ios.worklet.v1` and wraps the trigger, so JavaScript and the host share the same object.
+
+JavaScript calls the host through the addon, as for any binding.
+
+The host calls JavaScript from any thread, so it cannot call it directly. The addon creates a thread-safe function and attaches it to the trigger, and detaches it in a teardown callback:
+
+```c
+BareNotificationServiceExtension *service = /* from bare.ios.worklet.v1 */;
+
+js_threadsafe_function_t *emit;
+js_create_threadsafe_function(env, argv[0], 0, 1, NULL, NULL, NULL, bare_user_notifications__on_emit, &emit);
+
+js_add_teardown_callback(env, bare_user_notifications__on_teardown, (__bridge void *) service);
+
+[service attach:emit];
+```
+
+The worklet starts after whatever triggered it, so the host emits that first event when the function is attached. Before attach and after teardown, an emit does nothing.
+
+## Extensions
+
+The runtime provides a generic extension program. It enters through `NSExtensionMain`, exposes the host API, and contains no extension-point code and no UI bindings.
+
+Apple selects an extension's principal class by name before any JavaScript runs. The module that binds the base class of the extension point, such as `UNNotificationServiceExtension` in `bare-user-notifications`, provides the principal class, its addon and its JavaScript bindings. `bare-build` includes them when it builds the extension; they are not loaded from the app's UI addon at runtime.
+
+A module describes an extension in a dedicated entry, such as `bare-user-notifications/notification-service-extension`:
+
+```js
+exports.extensionPoint = 'com.apple.usernotifications.service'
+
+exports.principalClass = 'BareNotificationServiceExtension'
+```
+
+`bare-build` reads both values from this module. The app's configuration names the module rather than repeating them.
+
+The principal class is the host, and passes itself as the trigger:
+
+```objc
+@implementation BareNotificationServiceExtension
+
+- (void)didReceiveNotificationRequest:(UNNotificationRequest *)request
+                   withContentHandler:(void (^)(UNNotificationContent *))contentHandler {
+  _request = request;
+  _contentHandler = contentHandler;
+
+  bare_worklet_start((__bridge_retained void *) self, bare__release, bare__on_exit, (__bridge void *) self, &_worklet);
+}
+
+- (void)attach:(js_threadsafe_function_t *)emit {
+  @synchronized (self) {
+    _emit = emit;
+  }
+
+  [self emit:@"didReceiveNotificationRequest" with:_request];
+}
+
+- (void)serviceExtensionTimeWillExpire {
+  [self emit:@"serviceExtensionTimeWillExpire" with:nil];
+}
+
+- (void)answer:(UNNotificationContent *)content {
+  if (_answered) return;
+  _answered = YES;
+
+  _contentHandler(content);
+
+  bare_worklet_terminate(_worklet);
+}
+
+@end
+
+static void
+bare__on_exit(bare_worklet_t *worklet, void *data) {
+  BareNotificationServiceExtension *service = (__bridge BareNotificationServiceExtension *) data;
+
+  [service answer:service.request.content];
+}
+```
+
+The worklet sees it as `NotificationServiceExtension.current`:
 
 ```js
 const { NotificationServiceExtension } = require('bare-user-notifications')
@@ -43,27 +150,9 @@ extension.on('didReceiveNotificationRequest', (request, contentHandler) => {
 extension.on('serviceExtensionTimeWillExpire', () => {})
 ```
 
-`NotificationServiceExtension.current` follows the [extension convention](conventions.md#extensions). The events are specific to `bare-user-notifications`; worklets do not have to use this API shape.
+`current` follows the [extension convention](conventions.md#extensions). The events are specific to `bare-user-notifications`; other hosts do not have to use this API shape.
 
-The principal class also decides how its API answers the host and ends the instance. The runtime only manages the instance.
-
-## The extension program
-
-The runtime provides a generic extension program. It enters through `NSExtensionMain` and contains no extension-point code and no UI bindings.
-
-Apple selects an extension's principal class by name before any JavaScript runs. The package that provides the principal class also provides its native adapter and JavaScript bindings. `bare-build` includes them when it builds the extension; they are not loaded from the app's UI addon at runtime.
-
-A package describes an extension in a dedicated module, such as `bare-user-notifications/notification-service-extension`:
-
-```js
-exports.extensionPoint = 'com.apple.usernotifications.service'
-
-exports.principalClass = 'BareNotificationServiceExtension'
-```
-
-`bare-build` reads both values from this module. The app's configuration names the module rather than repeating them.
-
-The extension reads `BareWorkletName` from its own `Info.plist` and loads `<name>.bundle` from the containing app. Worklet bundles are not copied into the `.appex`.
+The extension program reads `BareWorkletName` from its own `Info.plist` and loads `<name>.bundle` from the containing app. Worklet bundles are not copied into the `.appex`.
 
 The program uses the same JavaScript engine and exported symbols as the app runtime. Addons load from the containing app's `Frameworks` directory, so the extension ships no addon copies and cannot mix JavaScript engines.
 
@@ -92,6 +181,6 @@ module.exports = {
 }
 ```
 
-For each worklet, `bare-build` packs `<name>.bundle`, wraps the entry so failures and unfinished exits are reported, and links its addons together with the app's.
+For each worklet, `bare-build` packs `<name>.bundle` and links its addons together with the app's.
 
 For each extension, `bare-build` combines the generic program with the principal class and bindings selected by `extension`.
