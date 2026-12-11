@@ -12,7 +12,7 @@ An app has its main bundle and any number of named worklets. Each worklet has it
 
 Every trigger starts a fresh Bare instance. Instances share one JavaScript platform, so V8 starts only once per extension process. Requests are serialized within that process.
 
-Before loading the bundle, the extension publishes a worklet handle as `bare.ios.worklet.v1`. The principal class reads this handle and exposes whatever API the worklet needs.
+The principal class passes itself to `bare_extension_start()`. Before loading the bundle, the extension program publishes that instance as `bare.ios.worklet.v1`, so a binding such as `NotificationServiceExtension.current` references the same instance.
 
 A worklet does not talk to the running app.
 
