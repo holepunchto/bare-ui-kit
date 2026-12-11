@@ -53,6 +53,16 @@ The runtime provides a generic extension program. It enters through `NSExtension
 
 Apple selects an extension's principal class by name before any JavaScript runs. The package that provides the principal class also provides its native adapter and JavaScript bindings. `bare-build` includes them when it builds the extension; they are not loaded from the app's UI addon at runtime.
 
+A package describes an extension in a dedicated module, such as `bare-user-notifications/notification-service-extension`:
+
+```js
+exports.extensionPoint = 'com.apple.usernotifications.service'
+
+exports.principalClass = 'BareNotificationServiceExtension'
+```
+
+`bare-build` reads both values from this module. The app's configuration names the module rather than repeating them.
+
 The extension reads `BareWorkletName` from its own `Info.plist` and loads `<name>.bundle` from the containing app. Worklet bundles are not copied into the `.appex`.
 
 The program uses the same JavaScript engine and exported symbols as the app runtime. Addons load from the containing app's `Frameworks` directory, so the extension ships no addon copies and cannot mix JavaScript engines.
@@ -66,16 +76,16 @@ The configuration is:
 ```js
 module.exports = {
   worklets: {
-    example: './worklet.js'
+    push: './push.js'
   },
   ios: {
     extensions: [
       {
-        name: 'example',
-        extensionPoint: '<extension point identifier>',
-        worklet: 'example',
+        name: 'push',
+        extension: 'bare-user-notifications/notification-service-extension',
+        worklet: 'push',
         entitlements: './extension.entitlements',
-        provisioningProfile: './extension.mobileprovision'
+        provisioningProfile: './push.mobileprovision'
       }
     ]
   }
@@ -84,4 +94,4 @@ module.exports = {
 
 For each worklet, `bare-build` packs `<name>.bundle`, wraps the entry so failures and unfinished exits are reported, and links its addons together with the app's.
 
-For each extension, `bare-build` combines the generic program with the principal class and bindings selected for that extension.
+For each extension, `bare-build` combines the generic program with the principal class and bindings selected by `extension`.
