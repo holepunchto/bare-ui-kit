@@ -29,6 +29,16 @@ style.alignment = TextAlignment.Center
 
 An object lives as long as its wrapper, or as long as UIKit holds it, so nothing that manages memory is exposed. There is no `retain`, `release` or `autorelease`.
 
+## Extensions
+
+An addon that exposes a principal class for an app extension exposes the current extension instance as a static `current` property.
+
+```js
+const { NotificationServiceExtension } = require('bare-user-notifications')
+
+const extension = NotificationServiceExtension.current
+```
+
 ## Initializers
 
 The constructor of a class is its designated initializer, such as `initWithFrame:` for a view, with its arguments flattened as for a method. An initializer that is the designated one with trailing arguments left out is the same constructor with fewer arguments, as for a method, and where UIKit also has `init`, the constructor takes no arguments for it.
