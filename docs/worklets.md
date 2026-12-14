@@ -65,11 +65,23 @@ js_add_teardown_callback(env, bare_user_notifications__on_teardown, (__bridge vo
 [service attach:emit];
 ```
 
-The worklet starts after whatever triggered it, so the host emits that first event when the function is attached. Before attach and after teardown, an emit does nothing.
+The host keeps the function behind a lock, takes that lock to emit, and the teardown callback clears it under the same lock. That is what makes an emit before attach or after teardown do nothing:
+
+```objc
+- (void)emit:(NSString *)name with:(id)arg {
+  @synchronized (self) {
+    if (_emit == NULL) return;
+
+    js_call_threadsafe_function(_emit, (__bridge_retained void *) @[name, arg ?: NSNull.null], js_threadsafe_function_nonblocking);
+  }
+}
+```
+
+The call does not block: an emit never waits for the instance. The payload is retained for the call, and the function's callback releases it once it has made JavaScript values of it, on the instance's thread. The worklet starts after whatever triggered it, so the host emits that first event when the function is attached.
 
 ## Extensions
 
-The runtime provides a generic extension program. It enters through `NSExtensionMain`, exposes the host API, and contains no extension-point code and no UI bindings.
+`bare-ui-kit` builds a generic extension program. It enters through `NSExtensionMain`, exposes the host API, and contains no extension-point code and no UI bindings.
 
 Apple selects an extension's principal class by name before any JavaScript runs. The module that binds the base class of the extension point, such as `UNNotificationServiceExtension` in `bare-user-notifications`, provides the principal class, its addon and its JavaScript bindings. `bare-build` includes them when it builds the extension; they are not loaded from the app's UI addon at runtime.
 
@@ -155,6 +167,8 @@ extension.on('serviceExtensionTimeWillExpire', () => {})
 The extension program reads `BareWorkletName` from its own `Info.plist` and loads `<name>.bundle` from the containing app. Worklet bundles are not copied into the `.appex`.
 
 The program uses the same JavaScript engine and exported symbols as the app runtime. Addons load from the containing app's `Frameworks` directory, so the extension ships no addon copies and cannot mix JavaScript engines.
+
+An extension shares files with its app through an app group. The worklet reaches it through a binding of `containerURLForSecurityApplicationGroupIdentifier:`; the runtime has no storage API of its own.
 
 The process uses a one-thread libuv pool and `optimize_for_memory`. Each instance starts with an 8 MiB JavaScript heap limit, which still needs validation against real extension memory use.
 
