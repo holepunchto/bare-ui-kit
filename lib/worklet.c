@@ -1,0 +1,191 @@
+#include <assert.h>
+#include <bare.h>
+#include <js.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+#include <uv.h>
+
+#include "platform.h"
+#include "worklet.h"
+
+#define BARE_WORKLET_KEY "bare.ios.worklet.v1"
+
+static js_platform_options_t bare_worklet__platform_options = {
+  .version = 1,
+};
+
+static js_platform_t *bare_worklet__platform = NULL;
+static char *bare_worklet__bundle = NULL;
+
+// Held while an instance sets up and loads its bundle, so starts are
+// serialized.
+static uv_mutex_t bare_worklet__starting;
+
+struct bare_worklet_s {
+  void *trigger;
+  bare_context_destroy_cb destroy;
+  bare_worklet_exit_cb exit;
+  void *data;
+
+  uv_thread_t thread;
+  uv_loop_t loop;
+
+  // Guards the fields below: `bare_worklet_terminate()` reads them from any
+  // thread while the thread of the instance writes them.
+  uv_mutex_t lock;
+  bare_t *bare;
+  bool terminated;
+  bool exited;
+};
+
+static void
+bare_worklet__on_thread(void *data) {
+  int err;
+
+  bare_worklet_t *worklet = (bare_worklet_t *) data;
+
+  err = uv_loop_init(&worklet->loop);
+  assert(err == 0);
+
+  uv_mutex_lock(&bare_worklet__starting);
+
+  const char *argv[] = {bare_worklet__bundle};
+
+  bare_t *bare = NULL;
+  err = bare_setup(&worklet->loop, bare_worklet__platform, NULL, 1, argv, NULL, &bare);
+
+  if (err == 0) {
+    err = bare_context_set(bare, BARE_WORKLET_KEY, worklet->trigger, worklet->destroy);
+    assert(err == 0);
+
+    uv_mutex_lock(&worklet->lock);
+    worklet->bare = bare;
+    bool terminated = worklet->terminated;
+    uv_mutex_unlock(&worklet->lock);
+
+    // A worklet terminated before its bundle loaded never runs it.
+    if (!terminated) {
+      err = bare_load(bare, bare_worklet__bundle, NULL, NULL);
+      (void) err;
+    }
+  }
+
+  uv_mutex_unlock(&bare_worklet__starting);
+
+  if (bare != NULL) {
+    err = bare_run(bare, UV_RUN_DEFAULT);
+    assert(err == 0);
+
+    uv_mutex_lock(&worklet->lock);
+    worklet->exited = true;
+    uv_mutex_unlock(&worklet->lock);
+
+    int exit_code;
+    err = bare_teardown(bare, UV_RUN_DEFAULT, &exit_code);
+    assert(err == 0);
+  } else if (worklet->destroy != NULL) {
+    // Nothing was published, so the trigger is released here.
+    worklet->destroy(BARE_WORKLET_KEY, worklet->trigger);
+  }
+
+  err = uv_loop_close(&worklet->loop);
+  assert(err == 0);
+
+  worklet->exit(worklet, worklet->data);
+
+  uv_mutex_destroy(&worklet->lock);
+
+  free(worklet);
+}
+
+int
+bare_worklet_optimize_for_memory(bool enabled) {
+  int err;
+  err = uv_os_setenv("UV_THREADPOOL_SIZE", enabled ? "1" : "4");
+  assert(err == 0);
+
+  bare_worklet__platform_options.optimize_for_memory = enabled;
+
+  return 0;
+}
+
+int
+bare_worklet_init(const char *bundle) {
+  int err;
+
+  if (bare_worklet__platform != NULL) return -1;
+
+  if (bare_platform_get() == NULL) {
+    err = bare_platform_start(&bare_worklet__platform_options);
+    if (err < 0) return err;
+  }
+
+  err = uv_mutex_init(&bare_worklet__starting);
+  assert(err == 0);
+
+  bare_worklet__platform = bare_platform_get();
+  bare_worklet__bundle = strdup(bundle);
+
+  return 0;
+}
+
+int
+bare_worklet_start(void *trigger, bare_context_destroy_cb destroy, bare_worklet_exit_cb exit, void *data, bare_worklet_t **result) {
+  int err;
+
+  *result = NULL;
+
+  if (bare_worklet__platform == NULL) return -1;
+
+  bare_worklet_t *worklet = calloc(1, sizeof(bare_worklet_t));
+
+  if (worklet == NULL) return -1;
+
+  worklet->trigger = trigger;
+  worklet->destroy = destroy;
+  worklet->exit = exit;
+  worklet->data = data;
+
+  err = uv_mutex_init(&worklet->lock);
+  assert(err == 0);
+
+  // The handle is handed out before the thread exists: `exit` may fire before
+  // this function returns, and the host must already hold the handle by then.
+  *result = worklet;
+
+  err = uv_thread_create(&worklet->thread, bare_worklet__on_thread, worklet);
+
+  if (err < 0) {
+    *result = NULL;
+
+    uv_mutex_destroy(&worklet->lock);
+
+    free(worklet);
+
+    return err;
+  }
+
+  err = uv_thread_detach(&worklet->thread);
+  assert(err == 0);
+
+  return 0;
+}
+
+void
+bare_worklet_terminate(bare_worklet_t *worklet) {
+  int err;
+
+  uv_mutex_lock(&worklet->lock);
+
+  worklet->terminated = true;
+
+  // An instance that has not set up yet sees the flag before it loads; one
+  // that has exited is being torn down and must not be touched.
+  if (worklet->bare != NULL && !worklet->exited) {
+    err = bare_terminate(worklet->bare);
+    assert(err == 0);
+  }
+
+  uv_mutex_unlock(&worklet->lock);
+}

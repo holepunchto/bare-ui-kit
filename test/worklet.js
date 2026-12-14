@@ -1,0 +1,28 @@
+const { test } = require('bare-tap')
+const fs = require('bare-fs')
+const os = require('bare-os')
+const path = require('bare-path')
+
+// Ships the worklet bundle with the test app; `test/host.m` starts it.
+require.asset('./worklet.bundle')
+
+test('worklet runs its bundle, exits, and exits when terminated', async (t) => {
+  t.ok((await marker('worklet-ran')).endsWith('worklet.bundle'), 'argv[0] is the bundle')
+  await marker('worklet-exited')
+  await marker('worklet-terminated')
+  t.pass('exit fired for both worklets')
+})
+
+async function marker(name) {
+  const file = path.join(os.tmpdir(), name)
+
+  for (let i = 0; i < 100; i++) {
+    try {
+      return fs.readFileSync(file, 'utf8')
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+
+  throw new Error(`No marker '${name}' after 10 s`)
+}

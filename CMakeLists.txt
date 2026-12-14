@@ -28,6 +28,7 @@ bare_target(target)
 add_executable_target(
   bare_runtime
   SOURCES
+    lib/platform.c
     lib/runtime.m
   LINK
     $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
@@ -46,4 +47,71 @@ set_target_properties(
   bare_runtime_executable
   PROPERTIES
   OUTPUT_NAME bare
+)
+
+add_executable_target(
+  bare_extension
+  SOURCES
+    lib/extension.m
+    lib/platform.c
+    lib/worklet.c
+  LINK
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
+    bare::exports
+    "-framework Foundation"
+    "-Wl,-e,_NSExtensionMain"
+  EXPORTS
+    bare_worklet_start
+    bare_worklet_terminate
+  RPATH
+    ../../Frameworks
+  DESTINATION ${target}
+  OUTPUT_DIRECTORY bin
+  EXPORT OFF
+)
+
+set_target_properties(
+  bare_extension_executable
+  PROPERTIES
+  OUTPUT_NAME bare-extension
+)
+
+# The end-to-end worklet test: the app runtime with a host in `test/host.m`,
+# and the bundle it runs.
+add_executable_target(
+  bare_test
+  SOURCES
+    lib/platform.c
+    lib/runtime.m
+    lib/worklet.c
+    test/host.m
+  LINK
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
+    bare::exports
+    rlimit::static
+    path::static
+    "-framework UIKit"
+  RPATH
+    Frameworks
+  DESTINATION ../test/prebuilds/${target}
+  OUTPUT_DIRECTORY bin
+  EXPORT OFF
+)
+
+set_target_properties(
+  bare_test_executable
+  PROPERTIES
+  OUTPUT_NAME bare-test
+)
+
+add_custom_command(
+  OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/test/worklet.bundle
+  COMMAND npx bare-pack --linked --host ios-arm64 --host ios-arm64-simulator --host ios-x64-simulator --out test/worklet.bundle test/worklet/index.js
+  DEPENDS test/worklet/index.js
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_custom_target(
+  bare_test_worklet ALL
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test/worklet.bundle
 )
