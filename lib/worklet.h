@@ -26,6 +26,11 @@ typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
 int
 bare_worklet_optimize_for_memory(bool enabled);
 
+// The memory limit of the JavaScript heap of each instance. By default it is
+// inferred from the memory of the device. Before the first start.
+int
+bare_worklet_memory_limit(size_t limit);
+
 // Name the bundle every worklet of the process runs, and start the platform
 // of the process unless one runs already. Once per process, before the first
 // start.

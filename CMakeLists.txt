@@ -58,6 +58,7 @@ add_executable_target(
   LINK
     $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
     bare::exports
+    rlimit::static
     "-framework Foundation"
     "-Wl,-e,_NSExtensionMain"
   EXPORTS

@@ -1,6 +1,5 @@
 #import <assert.h>
 #import <dlfcn.h>
-#import <signal.h>
 #import <uv.h>
 
 #import <Foundation/Foundation.h>
@@ -26,7 +25,7 @@ __attribute__((constructor)) static void
 bare_extension__init(void) {
   int err;
 
-  signal(SIGPIPE, SIG_IGN);
+  uv_setup_args(0, NULL);
 
   @autoreleasepool {
     NSString *name = bare_extension__info(@"BareWorkletName");
@@ -44,6 +43,9 @@ bare_extension__init(void) {
     assert(handle != NULL);
 
     err = bare_worklet_optimize_for_memory(true);
+    assert(err == 0);
+
+    err = bare_worklet_memory_limit(24 * 1024 * 1024);
     assert(err == 0);
 
     err = bare_worklet_init(bundle.fileSystemRepresentation);

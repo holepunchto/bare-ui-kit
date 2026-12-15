@@ -1,6 +1,8 @@
 #include <assert.h>
 #include <bare.h>
 #include <js.h>
+#include <rlimit.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +19,10 @@ static js_platform_options_t bare_worklet__platform_options = {
 
 static js_platform_t *bare_worklet__platform = NULL;
 static char *bare_worklet__bundle = NULL;
+
+static bare_options_t bare_worklet__options = {
+  .version = 0,
+};
 
 // Held while an instance sets up and loads its bundle, so starts are
 // serialized.
@@ -53,7 +59,7 @@ bare_worklet__on_thread(void *data) {
   const char *argv[] = {bare_worklet__bundle};
 
   bare_t *bare = NULL;
-  err = bare_setup(&worklet->loop, bare_worklet__platform, NULL, 1, argv, NULL, &bare);
+  err = bare_setup(&worklet->loop, bare_worklet__platform, NULL, 1, argv, &bare_worklet__options, &bare);
 
   if (err == 0) {
     err = bare_context_set(bare, BARE_WORKLET_KEY, worklet->trigger, worklet->destroy);
@@ -111,10 +117,22 @@ bare_worklet_optimize_for_memory(bool enabled) {
 }
 
 int
+bare_worklet_memory_limit(size_t limit) {
+  bare_worklet__options.memory_limit = limit;
+
+  return 0;
+}
+
+int
 bare_worklet_init(const char *bundle) {
   int err;
 
   if (bare_worklet__platform != NULL) return -1;
+
+  signal(SIGPIPE, SIG_IGN);
+
+  err = rlimit_set(rlimit_open_files, rlimit_infer);
+  assert(err == 0);
 
   if (bare_platform_get() == NULL) {
     err = bare_platform_start(&bare_worklet__platform_options);
