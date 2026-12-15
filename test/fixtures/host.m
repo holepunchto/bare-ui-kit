@@ -47,12 +47,22 @@ bare_test__on_launch(NSNotification *notification) {
   int err;
 
   // The container outlives the run, so markers of an earlier run go first.
-  for (NSString *name in @[@"worklet-ran", @"worklet-exited", @"worklet-terminated"]) {
+  for (NSString *name in @[@"worklet-init-refused", @"worklet-ran", @"worklet-exited", @"worklet-terminated"]) {
     [NSFileManager.defaultManager removeItemAtPath:bare_test__marker(name) error:NULL];
   }
 
   NSURL *bundle = [[NSBundle mainBundle] URLForResource:@"worklet" withExtension:@"bundle" subdirectory:@"app/test/fixtures"];
   assert(bundle != nil);
+
+  // The app runtime started the platform, so an option for it cannot apply.
+  err = bare_worklet_optimize_for_memory(true);
+  assert(err == 0);
+
+  err = bare_worklet_init(bundle.fileSystemRepresentation);
+  if (err == -1) bare_test__mark(@"worklet-init-refused");
+
+  err = bare_worklet_optimize_for_memory(false);
+  assert(err == 0);
 
   err = bare_worklet_init(bundle.fileSystemRepresentation);
   assert(err == 0);

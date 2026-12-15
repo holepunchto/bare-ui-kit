@@ -17,6 +17,10 @@ static js_platform_options_t bare_worklet__platform_options = {
   .version = 1,
 };
 
+// Whether a platform option differs from its default, which only a platform
+// started here honors.
+static bool bare_worklet__platform_options_set = false;
+
 static js_platform_t *bare_worklet__platform = NULL;
 static char *bare_worklet__bundle = NULL;
 
@@ -112,6 +116,7 @@ bare_worklet_optimize_for_memory(bool enabled) {
   assert(err == 0);
 
   bare_worklet__platform_options.optimize_for_memory = enabled;
+  bare_worklet__platform_options_set = enabled;
 
   return 0;
 }
@@ -137,6 +142,8 @@ bare_worklet_init(const char *bundle) {
   if (bare_platform_get() == NULL) {
     err = bare_platform_start(&bare_worklet__platform_options);
     if (err < 0) return err;
+  } else if (bare_worklet__platform_options_set) {
+    return -1;
   }
 
   err = uv_mutex_init(&bare_worklet__starting);

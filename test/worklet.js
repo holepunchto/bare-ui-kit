@@ -7,6 +7,8 @@ const path = require('bare-path')
 require.asset('./fixtures/worklet.bundle')
 
 test('worklet runs its bundle, exits, and exits when terminated', async (t) => {
+  await marker('worklet-init-refused')
+  t.pass('init refuses a platform option it cannot apply')
   t.ok((await marker('worklet-ran')).endsWith('worklet.bundle'), 'argv[0] is the bundle')
   await marker('worklet-exited')
   await marker('worklet-terminated')

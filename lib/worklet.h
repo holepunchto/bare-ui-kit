@@ -22,7 +22,8 @@ typedef struct bare_worklet_s bare_worklet_t;
 typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
 
 // Trade speed for memory: V8 keeps less, and the libuv pool has one thread.
-// Before `bare_worklet_init()`.
+// Before `bare_worklet_init()`, which then fails if the platform of the
+// process runs already, as the option cannot apply to it.
 int
 bare_worklet_optimize_for_memory(bool enabled);
 
@@ -33,7 +34,8 @@ bare_worklet_memory_limit(size_t limit);
 
 // Name the bundle every worklet of the process runs, and start the platform
 // of the process unless one runs already. Once per process, before the first
-// start.
+// start. Returns -1 when called twice, or when an option of the platform was
+// set but the platform was not started here.
 int
 bare_worklet_init(const char *bundle);
 
