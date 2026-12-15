@@ -11,11 +11,14 @@
 // host each leave a marker in the temporary directory, and `test/worklet.js`
 // waits for them.
 
+static NSString *
+bare_test__marker(NSString *name) {
+  return [NSTemporaryDirectory() stringByAppendingPathComponent:name];
+}
+
 static void
 bare_test__mark(NSString *name) {
-  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:name];
-
-  BOOL ok = [[NSData data] writeToFile:path atomically:YES];
+  BOOL ok = [[NSData data] writeToFile:bare_test__marker(name) atomically:YES];
   assert(ok);
 }
 
@@ -42,6 +45,11 @@ bare_test__on_exit(bare_worklet_t *worklet, void *data) {
 static void
 bare_test__on_launch(NSNotification *notification) {
   int err;
+
+  // The container outlives the run, so markers of an earlier run go first.
+  for (NSString *name in @[@"worklet-ran", @"worklet-exited", @"worklet-terminated"]) {
+    [NSFileManager.defaultManager removeItemAtPath:bare_test__marker(name) error:NULL];
+  }
 
   NSURL *bundle = [[NSBundle mainBundle] URLForResource:@"worklet" withExtension:@"bundle" subdirectory:@"app/test"];
   assert(bundle != nil);
