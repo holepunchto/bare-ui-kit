@@ -102,14 +102,16 @@ bare_worklet__on_thread(void *data) {
   worklet->exited = true;
   uv_mutex_unlock(&worklet->lock);
 
+  // Before the teardown, which runs the destroy callback of the trigger: the
+  // host may still need it to answer.
+  worklet->exit(worklet, worklet->data);
+
   int exit_code;
   err = bare_teardown(bare, UV_RUN_DEFAULT, &exit_code);
   assert(err == 0);
 
   err = uv_loop_close(&worklet->loop);
   assert(err == 0);
-
-  worklet->exit(worklet, worklet->data);
 
   uv_mutex_destroy(&worklet->lock);
 

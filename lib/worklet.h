@@ -17,8 +17,9 @@ extern "C" {
 typedef struct bare_worklet_s bare_worklet_t;
 
 // Called once the instance has exited, on its own or after
-// `bare_worklet_terminate()`, from the thread of the instance. `worklet` is
-// valid until the callback returns and must not be used after.
+// `bare_worklet_terminate()`, from the thread of the instance and before the
+// trigger is destroyed. `worklet` is valid until the callback returns and must
+// not be used after.
 typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
 
 // Trade speed for memory: V8 keeps less, and the libuv pool has one thread.
