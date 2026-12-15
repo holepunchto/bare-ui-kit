@@ -6,7 +6,13 @@ const path = require('bare-path')
 // Ships the worklet bundle with the test app; `fixtures/host.m` starts it.
 require.asset('./fixtures/worklet.bundle')
 
+const markers = ['worklet-init-refused', 'worklet-ran', 'worklet-exited', 'worklet-terminated']
+
 test('worklet runs its bundle, exits, and exits when terminated', async (t) => {
+  t.teardown(() => {
+    for (const name of markers) fs.rmSync(path.join(os.tmpdir(), name), { force: true })
+  })
+
   await marker('worklet-init-refused')
   t.pass('init refuses a platform option it cannot apply')
   t.ok((await marker('worklet-ran')).endsWith('worklet.bundle'), 'argv[0] is the bundle')
