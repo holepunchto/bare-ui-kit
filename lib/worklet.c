@@ -9,6 +9,7 @@
 #include <uv.h>
 
 #include "platform.h"
+#include "worklet.bundle.h"
 #include "worklet.h"
 
 #define BARE_WORKLET_KEY "bare.ios.worklet.v1"
@@ -49,6 +50,21 @@ struct bare_worklet_s {
   bool exited;
 };
 
+// Load the runtime, then the bundle.
+static void
+bare_worklet__load(bare_t *bare) {
+  int err;
+
+  uv_buf_t source = uv_buf_init((char *) worklet_bundle, worklet_bundle_len);
+
+  err = bare_load(bare, "bare:/worklet.bundle", &source, NULL);
+  assert(err == 0);
+
+  // An error here is the instance's to report, as for any uncaught one.
+  err = bare_load(bare, bare_worklet__bundle, NULL, NULL);
+  (void) err;
+}
+
 static void
 bare_worklet__on_thread(void *data) {
   int err;
@@ -75,10 +91,7 @@ bare_worklet__on_thread(void *data) {
   uv_mutex_unlock(&worklet->lock);
 
   // A worklet terminated before its bundle loaded never runs it.
-  if (!terminated) {
-    err = bare_load(bare, bare_worklet__bundle, NULL, NULL);
-    (void) err;
-  }
+  if (!terminated) bare_worklet__load(bare);
 
   uv_mutex_unlock(&bare_worklet__starting);
 

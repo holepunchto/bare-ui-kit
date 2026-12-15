@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 4.0)
 
 find_package(cmake-bare REQUIRED PATHS node_modules/cmake-bare)
+find_package(cmake-bare-bundle REQUIRED PATHS node_modules/cmake-bare-bundle)
 find_package(cmake-fetch REQUIRED PATHS node_modules/cmake-fetch)
 find_package(cmake-prelude REQUIRED PATHS node_modules/cmake-prelude)
 
@@ -24,6 +25,15 @@ target_include_directories(
 )
 
 bare_target(target)
+
+# The runtime a worklet runs its bundle through, embedded in every program
+# that starts worklets.
+add_bare_bundle(
+  bare_worklet_bundle
+  ENTRY lib/worklet.js
+  OUT lib/worklet.bundle.h
+  BUILTINS lib/builtins.json
+)
 
 add_executable_target(
   bare_runtime
@@ -54,6 +64,7 @@ add_executable_target(
   SOURCES
     lib/extension.m
     lib/platform.c
+    lib/worklet.bundle.h
     lib/worklet.c
   LINK
     $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
@@ -84,6 +95,7 @@ add_executable_target(
   SOURCES
     lib/platform.c
     lib/runtime.m
+    lib/worklet.bundle.h
     lib/worklet.c
     test/fixtures/host.m
   LINK
