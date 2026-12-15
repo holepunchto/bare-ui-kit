@@ -62,42 +62,36 @@ bare_worklet__on_thread(void *data) {
 
   const char *argv[] = {bare_worklet__bundle};
 
-  bare_t *bare = NULL;
+  bare_t *bare;
   err = bare_setup(&worklet->loop, bare_worklet__platform, NULL, 1, argv, &bare_worklet__options, &bare);
+  assert(err == 0);
 
-  if (err == 0) {
-    err = bare_context_set(bare, BARE_WORKLET_KEY, worklet->trigger, worklet->destroy);
-    assert(err == 0);
+  err = bare_context_set(bare, BARE_WORKLET_KEY, worklet->trigger, worklet->destroy);
+  assert(err == 0);
 
-    uv_mutex_lock(&worklet->lock);
-    worklet->bare = bare;
-    bool terminated = worklet->terminated;
-    uv_mutex_unlock(&worklet->lock);
+  uv_mutex_lock(&worklet->lock);
+  worklet->bare = bare;
+  bool terminated = worklet->terminated;
+  uv_mutex_unlock(&worklet->lock);
 
-    // A worklet terminated before its bundle loaded never runs it.
-    if (!terminated) {
-      err = bare_load(bare, bare_worklet__bundle, NULL, NULL);
-      (void) err;
-    }
+  // A worklet terminated before its bundle loaded never runs it.
+  if (!terminated) {
+    err = bare_load(bare, bare_worklet__bundle, NULL, NULL);
+    (void) err;
   }
 
   uv_mutex_unlock(&bare_worklet__starting);
 
-  if (bare != NULL) {
-    err = bare_run(bare, UV_RUN_DEFAULT);
-    assert(err == 0);
+  err = bare_run(bare, UV_RUN_DEFAULT);
+  assert(err == 0);
 
-    uv_mutex_lock(&worklet->lock);
-    worklet->exited = true;
-    uv_mutex_unlock(&worklet->lock);
+  uv_mutex_lock(&worklet->lock);
+  worklet->exited = true;
+  uv_mutex_unlock(&worklet->lock);
 
-    int exit_code;
-    err = bare_teardown(bare, UV_RUN_DEFAULT, &exit_code);
-    assert(err == 0);
-  } else if (worklet->destroy != NULL) {
-    // Nothing was published, so the trigger is released here.
-    worklet->destroy(BARE_WORKLET_KEY, worklet->trigger);
-  }
+  int exit_code;
+  err = bare_teardown(bare, UV_RUN_DEFAULT, &exit_code);
+  assert(err == 0);
 
   err = uv_loop_close(&worklet->loop);
   assert(err == 0);
