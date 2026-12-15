@@ -6,3 +6,4 @@ package-lock.json
 prebuilds
 sandbox
 sandbox.js
+test/fixtures/prebuilds

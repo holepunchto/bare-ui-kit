@@ -47,3 +47,57 @@ set_target_properties(
   PROPERTIES
   OUTPUT_NAME bare
 )
+
+add_executable_target(
+  bare_extension
+  SOURCES
+    lib/extension.m
+    lib/worklet.c
+  LINK
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
+    bare::exports
+    rlimit::static
+    "-framework Foundation"
+    "-Wl,-e,_NSExtensionMain"
+  EXPORTS
+    bare_worklet_memory_limit
+    bare_worklet_optimize_for_memory
+    bare_worklet_start
+    bare_worklet_terminate
+  RPATH
+    ../../Frameworks
+  DESTINATION ${target}
+  OUTPUT_DIRECTORY bin
+  EXPORT OFF
+)
+
+set_target_properties(
+  bare_extension_executable
+  PROPERTIES
+  OUTPUT_NAME bare-extension
+)
+
+# The end-to-end worklet test: a host in `test/fixtures/host.m` that runs the
+# test bundle as a worklet.
+add_executable_target(
+  bare_test
+  SOURCES
+    lib/worklet.c
+    test/fixtures/host.m
+  LINK
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
+    bare::exports
+    rlimit::static
+    "-framework UIKit"
+  RPATH
+    Frameworks
+  DESTINATION ../test/fixtures/prebuilds/${target}
+  OUTPUT_DIRECTORY bin
+  EXPORT OFF
+)
+
+set_target_properties(
+  bare_test_executable
+  PROPERTIES
+  OUTPUT_NAME bare-test
+)
