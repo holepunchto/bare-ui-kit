@@ -12,8 +12,9 @@ extern "C" {
 // A worklet is a Bare instance with a bundle of its own, no windows and no
 // views. A host starts one, hands it a trigger and decides when it ends.
 //
-// Every start runs a fresh instance on a thread of its own, on the one
-// platform of the process. Starts are serialized within the process.
+// Every start runs a fresh instance on a thread of its own, on the platform
+// of the process, which the first start creates. Starts are serialized within
+// the process.
 typedef struct bare_worklet_s bare_worklet_t;
 
 // Called once the instance has exited, on its own or after
@@ -23,8 +24,7 @@ typedef struct bare_worklet_s bare_worklet_t;
 typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
 
 // Trade speed for memory: V8 keeps less, and the libuv pool has one thread.
-// Before `bare_worklet_init()`, which then fails if the platform of the
-// process runs already, as the option cannot apply to it.
+// Before the first start.
 int
 bare_worklet_optimize_for_memory(bool enabled);
 
@@ -33,10 +33,8 @@ bare_worklet_optimize_for_memory(bool enabled);
 int
 bare_worklet_memory_limit(size_t limit);
 
-// Name the bundle every worklet of the process runs, and start the platform
-// of the process unless one runs already. Once per process, before the first
-// start. Returns -1 when called twice, or when an option of the platform was
-// set but the platform was not started here.
+// Name the bundle every worklet of the process runs. Once per process, before
+// the first start.
 int
 bare_worklet_init(const char *bundle);
 

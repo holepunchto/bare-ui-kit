@@ -7,4 +7,3 @@ prebuilds
 sandbox
 sandbox.js
 test/fixtures/prebuilds
-test/fixtures/worklet.bundle

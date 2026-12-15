@@ -1,6 +1,5 @@
 #import <assert.h>
 #import <dlfcn.h>
-#import <uv.h>
 
 #import <Foundation/Foundation.h>
 
@@ -25,8 +24,6 @@ __attribute__((constructor)) static void
 bare_extension__init(void) {
   int err;
 
-  uv_setup_args(0, NULL);
-
   @autoreleasepool {
     NSString *name = bare_extension__info(@"BareWorkletName");
     NSString *framework = bare_extension__info(@"BareExtensionFramework");
@@ -41,12 +38,6 @@ bare_extension__init(void) {
     // Resolved through the runpath, like any addon of the app.
     void *handle = dlopen(framework.UTF8String, RTLD_NOW | RTLD_GLOBAL);
     assert(handle != NULL);
-
-    err = bare_worklet_optimize_for_memory(true);
-    assert(err == 0);
-
-    err = bare_worklet_memory_limit(24 * 1024 * 1024);
-    assert(err == 0);
 
     err = bare_worklet_init(bundle.fileSystemRepresentation);
     assert(err == 0);

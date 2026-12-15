@@ -8,21 +8,15 @@
 #include <string.h>
 #include <uv.h>
 
-#include "platform.h"
 #include "worklet.h"
 
 #define BARE_WORKLET_KEY "bare.ios.worklet.v1"
 
+static char *bare_worklet__bundle = NULL;
+
 static js_platform_options_t bare_worklet__platform_options = {
   .version = 1,
 };
-
-// Whether a platform option differs from its default, which only a platform
-// started here honors.
-static bool bare_worklet__platform_options_set = false;
-
-static js_platform_t *bare_worklet__platform = NULL;
-static char *bare_worklet__bundle = NULL;
 
 static bare_options_t bare_worklet__options = {
   .version = 0,
@@ -31,6 +25,14 @@ static bare_options_t bare_worklet__options = {
 // Held while an instance sets up and loads its bundle, so starts are
 // serialized.
 static uv_mutex_t bare_worklet__starting;
+
+// The platform of the process, started by the first worklet and shared by
+// every instance after it, each driving a loop of its own.
+static uv_once_t bare_worklet__platform_guard = UV_ONCE_INIT;
+static uv_thread_t bare_worklet__platform_thread;
+static uv_async_t bare_worklet__platform_shutdown;
+static uv_barrier_t bare_worklet__platform_ready;
+static js_platform_t *bare_worklet__platform;
 
 struct bare_worklet_s {
   void *trigger;
@@ -48,6 +50,57 @@ struct bare_worklet_s {
   bool terminated;
   bool exited;
 };
+
+static void
+bare_worklet__on_platform_shutdown(uv_async_t *handle) {
+  uv_close((uv_handle_t *) handle, NULL);
+}
+
+static void
+bare_worklet__on_platform_thread(void *data) {
+  int err;
+
+  uv_setup_args(0, NULL);
+
+  uv_loop_t loop;
+  err = uv_loop_init(&loop);
+  assert(err == 0);
+
+  err = uv_async_init(&loop, &bare_worklet__platform_shutdown, bare_worklet__on_platform_shutdown);
+  assert(err == 0);
+
+  err = js_create_platform(&loop, &bare_worklet__platform_options, &bare_worklet__platform);
+  assert(err == 0);
+
+  uv_barrier_wait(&bare_worklet__platform_ready);
+
+  err = uv_run(&loop, UV_RUN_DEFAULT);
+  assert(err == 0);
+
+  err = js_destroy_platform(bare_worklet__platform);
+  assert(err == 0);
+
+  err = uv_run(&loop, UV_RUN_DEFAULT);
+  assert(err == 0);
+
+  err = uv_loop_close(&loop);
+  assert(err == 0);
+}
+
+static void
+bare_worklet__on_platform_init(void) {
+  int err;
+
+  err = uv_barrier_init(&bare_worklet__platform_ready, 2);
+  assert(err == 0);
+
+  err = uv_thread_create(&bare_worklet__platform_thread, bare_worklet__on_platform_thread, NULL);
+  assert(err == 0);
+
+  uv_barrier_wait(&bare_worklet__platform_ready);
+
+  uv_barrier_destroy(&bare_worklet__platform_ready);
+}
 
 static void
 bare_worklet__on_thread(void *data) {
@@ -112,7 +165,6 @@ bare_worklet_optimize_for_memory(bool enabled) {
   assert(err == 0);
 
   bare_worklet__platform_options.optimize_for_memory = enabled;
-  bare_worklet__platform_options_set = enabled;
 
   return 0;
 }
@@ -128,24 +180,16 @@ int
 bare_worklet_init(const char *bundle) {
   int err;
 
-  if (bare_worklet__platform != NULL) return -1;
+  if (bare_worklet__bundle != NULL) return -1;
 
   signal(SIGPIPE, SIG_IGN);
 
   err = rlimit_set(rlimit_open_files, rlimit_infer);
   assert(err == 0);
 
-  if (bare_platform_get() == NULL) {
-    err = bare_platform_start(&bare_worklet__platform_options);
-    if (err < 0) return err;
-  } else if (bare_worklet__platform_options_set) {
-    return -1;
-  }
-
   err = uv_mutex_init(&bare_worklet__starting);
   assert(err == 0);
 
-  bare_worklet__platform = bare_platform_get();
   bare_worklet__bundle = strdup(bundle);
 
   return 0;
@@ -157,7 +201,9 @@ bare_worklet_start(void *trigger, bare_context_destroy_cb destroy, bare_worklet_
 
   *result = NULL;
 
-  if (bare_worklet__platform == NULL) return -1;
+  if (bare_worklet__bundle == NULL) return -1;
+
+  uv_once(&bare_worklet__platform_guard, bare_worklet__on_platform_init);
 
   bare_worklet_t *worklet = calloc(1, sizeof(bare_worklet_t));
 
