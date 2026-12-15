@@ -10,7 +10,10 @@
 
 #import <UIKit/UIKit.h>
 
-#import "platform.h"
+static uv_barrier_t bare__platform_ready;
+static uv_async_t bare__platform_shutdown;
+static uv_thread_t bare__platform_thread;
+static js_platform_t *bare__platform;
 
 static uv_loop_t *bare__loop;
 static uv_async_t bare__shutdown;
@@ -25,6 +28,35 @@ static bool bare__running;
 static void
 bare__on_shutdown(uv_async_t *handle) {
   uv_close((uv_handle_t *) handle, NULL);
+}
+
+static void
+bare__on_platform_thread(void *data) {
+  int err;
+
+  uv_loop_t loop;
+  err = uv_loop_init(&loop);
+  assert(err == 0);
+
+  err = uv_async_init(&loop, &bare__platform_shutdown, bare__on_shutdown);
+  assert(err == 0);
+
+  err = js_create_platform(&loop, NULL, &bare__platform);
+  assert(err == 0);
+
+  uv_barrier_wait(&bare__platform_ready);
+
+  err = uv_run(&loop, UV_RUN_DEFAULT);
+  assert(err == 0);
+
+  err = js_destroy_platform(bare__platform);
+  assert(err == 0);
+
+  err = uv_run(&loop, UV_RUN_DEFAULT);
+  assert(err == 0);
+
+  err = uv_loop_close(&loop);
+  assert(err == 0);
 }
 
 static void
@@ -138,7 +170,10 @@ bare__terminate(void) {
   err = uv_loop_close(bare__loop);
   assert(err == 0);
 
-  bare_platform_stop();
+  err = uv_async_send(&bare__platform_shutdown);
+  assert(err == 0);
+
+  uv_thread_join(&bare__platform_thread);
 
   if (exit_code != 0) _exit(exit_code);
 }
@@ -234,8 +269,15 @@ main(int argc, char *argv[]) {
 
   argv = uv_setup_args(argc, argv);
 
-  err = bare_platform_start(NULL);
+  err = uv_barrier_init(&bare__platform_ready, 2);
   assert(err == 0);
+
+  err = uv_thread_create(&bare__platform_thread, bare__on_platform_thread, NULL);
+  assert(err == 0);
+
+  uv_barrier_wait(&bare__platform_ready);
+
+  uv_barrier_destroy(&bare__platform_ready);
 
   bare__loop = uv_default_loop();
 
@@ -262,7 +304,7 @@ main(int argc, char *argv[]) {
   err = uv_fs_access(bare__loop, &fs, preflight, R_OK, NULL);
 
   if (err == 0) {
-    err = bare_setup(bare__loop, bare_platform_get(), NULL, argc, (const char **) argv, NULL, &bare);
+    err = bare_setup(bare__loop, bare__platform, NULL, argc, (const char **) argv, NULL, &bare);
     assert(err == 0);
 
     err = bare_load(bare, preflight, NULL, NULL);
@@ -281,7 +323,7 @@ main(int argc, char *argv[]) {
   err = uv_async_init(bare__loop, &bare__shutdown, bare__on_shutdown);
   assert(err == 0);
 
-  err = bare_setup(bare__loop, bare_platform_get(), NULL, argc, (const char **) argv, NULL, &bare);
+  err = bare_setup(bare__loop, bare__platform, NULL, argc, (const char **) argv, NULL, &bare);
   assert(err == 0);
 
   err = bare_on_exit(bare, bare__on_exit, NULL);
