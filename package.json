@@ -41,13 +41,11 @@
   },
   "homepage": "https://github.com/holepunchto/bare-ui-kit#readme",
   "dependencies": {
-    "bare-console": "^6.2.0",
     "bare-core-animation": "^0.2.0",
     "bare-core-graphics": "^0.1.0",
     "bare-events": "^2.10.3",
     "bare-foundation": "^0.2.0",
     "bare-foundation-registry": "^0.2.0",
-    "bare-system-logger": "^1.0.9",
     "require-asset": "^1.1.0"
   },
   "peerDependencies": {
@@ -63,7 +61,6 @@
     "bare-tap": "^1.1.0",
     "bare-ui-kit-touch": "^0.1.0",
     "cmake-bare": "^1.18.0",
-    "cmake-bare-bundle": "^3.2.1",
     "cmake-fetch": "^1.6.0",
     "cmake-prelude": "^0.1.11",
     "lunte": "^1.8.0",

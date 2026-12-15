@@ -37,4 +37,4 @@ jobs:
           arch: ${{ matrix.arch }}
           flags: --simulator --debug
       - run: npm test
-      - run: npx bare-native-test --platform ios --runtime ./test/fixtures/runtime.js --before ./test/fixtures/before.js --after ./test/fixtures/after.js test/worklet.js
+      - run: npx bare-native-test --platform ios --runtime ./test/fixtures/runtime.js test/worklet.js

@@ -6,6 +6,5 @@ package-lock.json
 prebuilds
 sandbox
 sandbox.js
-lib/worklet.bundle.h
 test/fixtures/prebuilds
 test/fixtures/worklet.bundle
