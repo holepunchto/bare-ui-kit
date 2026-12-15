@@ -4,7 +4,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
-#import "../lib/worklet.h"
+#import "../../lib/worklet.h"
 
 // The host of the end-to-end worklet test: the test app itself, which starts
 // worklets from `worklet.bundle` once it has launched. The worklet and this
@@ -51,7 +51,7 @@ bare_test__on_launch(NSNotification *notification) {
     [NSFileManager.defaultManager removeItemAtPath:bare_test__marker(name) error:NULL];
   }
 
-  NSURL *bundle = [[NSBundle mainBundle] URLForResource:@"worklet" withExtension:@"bundle" subdirectory:@"app/test"];
+  NSURL *bundle = [[NSBundle mainBundle] URLForResource:@"worklet" withExtension:@"bundle" subdirectory:@"app/test/fixtures"];
   assert(bundle != nil);
 
   err = bare_worklet_init(bundle.fileSystemRepresentation);

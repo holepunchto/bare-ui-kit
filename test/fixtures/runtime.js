@@ -1,7 +1,7 @@
 require.asset = require('require-asset')
 
 // The runtime of the end-to-end worklet test: the app runtime plus the host
-// in `test/host.m`.
+// in `host.m`.
 const prebuilds = {}
 
 exports.prebuilds = prebuilds

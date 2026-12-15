@@ -6,5 +6,5 @@ package-lock.json
 prebuilds
 sandbox
 sandbox.js
-test/prebuilds
-test/worklet.bundle
+test/fixtures/prebuilds
+test/fixtures/worklet.bundle

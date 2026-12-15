@@ -3,8 +3,8 @@ const fs = require('bare-fs')
 const os = require('bare-os')
 const path = require('bare-path')
 
-// Ships the worklet bundle with the test app; `test/host.m` starts it.
-require.asset('./worklet.bundle')
+// Ships the worklet bundle with the test app; `fixtures/host.m` starts it.
+require.asset('./fixtures/worklet.bundle')
 
 test('worklet runs its bundle, exits, and exits when terminated', async (t) => {
   t.ok((await marker('worklet-ran')).endsWith('worklet.bundle'), 'argv[0] is the bundle')
