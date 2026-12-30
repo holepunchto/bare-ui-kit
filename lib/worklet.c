@@ -49,6 +49,10 @@ struct bare_worklet_s {
   bare_t *bare;
   bool terminated;
   bool exited;
+
+  // Posted by `bare_worklet_destroy()`: the thread of the instance holds the
+  // handle, and the instance behind it, until the host lets go of it.
+  uv_sem_t released;
 };
 
 static void
@@ -146,12 +150,16 @@ bare_worklet__on_thread(void *data) {
   // host may still need it to answer.
   worklet->exit(worklet, worklet->data);
 
+  uv_sem_wait(&worklet->released);
+
   int exit_code;
   err = bare_teardown(bare, UV_RUN_DEFAULT, &exit_code);
   assert(err == 0);
 
   err = uv_loop_close(&worklet->loop);
   assert(err == 0);
+
+  uv_sem_destroy(&worklet->released);
 
   uv_mutex_destroy(&worklet->lock);
 
@@ -217,6 +225,9 @@ bare_worklet_start(void *trigger, bare_context_destroy_cb destroy, bare_worklet_
   err = uv_mutex_init(&worklet->lock);
   assert(err == 0);
 
+  err = uv_sem_init(&worklet->released, 0);
+  assert(err == 0);
+
   // The handle is handed out before the thread exists: `exit` may fire before
   // this function returns, and the host must already hold the handle by then.
   *result = worklet;
@@ -225,6 +236,8 @@ bare_worklet_start(void *trigger, bare_context_destroy_cb destroy, bare_worklet_
 
   if (err < 0) {
     *result = NULL;
+
+    uv_sem_destroy(&worklet->released);
 
     uv_mutex_destroy(&worklet->lock);
 
@@ -248,11 +261,19 @@ bare_worklet_terminate(bare_worklet_t *worklet) {
   worklet->terminated = true;
 
   // An instance that has not set up yet sees the flag before it loads; one
-  // that has exited is being torn down and must not be touched.
+  // that has exited takes no more transitions.
   if (worklet->bare != NULL && !worklet->exited) {
     err = bare_terminate(worklet->bare);
     assert(err == 0);
   }
 
   uv_mutex_unlock(&worklet->lock);
+}
+
+void
+bare_worklet_destroy(bare_worklet_t *worklet) {
+  bare_worklet_terminate(worklet);
+
+  // Last: the thread of the instance may free the handle from here on.
+  uv_sem_post(&worklet->released);
 }

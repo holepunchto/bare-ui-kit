@@ -60,6 +60,7 @@ add_executable_target(
     "-framework Foundation"
     "-Wl,-e,_NSExtensionMain"
   EXPORTS
+    bare_worklet_destroy
     bare_worklet_memory_limit
     bare_worklet_optimize_for_memory
     bare_worklet_start

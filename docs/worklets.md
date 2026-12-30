@@ -39,7 +39,8 @@ bare_worklet_memory_limit(size_t limit);
 
 // Start a worklet. trigger is published to the instance as
 // bare.ios.worklet.v1 before its bundle loads, and destroy releases it
-// when the instance is torn down. exit is called with data.
+// when the instance is torn down. exit is called with data. The handle is
+// the host's until bare_worklet_destroy().
 int
 bare_worklet_start(
   void *trigger,
@@ -52,9 +53,16 @@ bare_worklet_start(
 // Ask the instance to exit. Any thread.
 void
 bare_worklet_terminate(bare_worklet_t *worklet);
+
+// Give the handle back, once. Asks the instance to exit if it has not, and
+// never blocks. Any thread, exit included.
+void
+bare_worklet_destroy(bare_worklet_t *worklet);
 ```
 
-The runtime has no deadline and no notion of an answer. A host that owes its caller an answer gives it, then calls `bare_worklet_terminate()`. If the instance exits first, the host answers from `exit`.
+The runtime has no deadline and no notion of an answer. A host that owes its caller an answer gives it, then calls `bare_worklet_destroy()`. If the instance exits first, the host answers from `exit`.
+
+The instance is torn down, and the trigger destroyed, only after both `exit` and `bare_worklet_destroy()` have run, in either order. Until then the handle is valid from any thread, so a host needs no lock of its own to call `bare_worklet_terminate()`.
 
 ## Reaching JavaScript
 
@@ -141,7 +149,7 @@ The principal class is the host, and passes itself as the trigger:
 
   _contentHandler(content);
 
-  bare_worklet_terminate(_worklet);
+  bare_worklet_destroy(_worklet);
 }
 
 @end
