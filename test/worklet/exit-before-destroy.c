@@ -16,6 +16,8 @@ bare_test__on_exit(bare_worklet_t *worklet, void *data) {
   assert(bare_test__step == 0);
 
   bare_test__step = 1;
+
+  bare_worklet_destroy(worklet);
 }
 
 static void

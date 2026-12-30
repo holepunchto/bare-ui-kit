@@ -81,6 +81,9 @@ set_target_properties(
 enable_testing()
 
 list(APPEND tests
+  destroy-after-exit
+  destroy-before-load
+  destroy-while-running
   exit-before-destroy
   init
   start
