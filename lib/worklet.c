@@ -22,10 +22,6 @@ static bare_options_t bare_worklet__options = {
   .version = 0,
 };
 
-// Held while an instance sets up and loads its bundle, so starts are
-// serialized.
-static uv_mutex_t bare_worklet__starting;
-
 // The platform of the process, started by the first worklet and shared by
 // every instance after it, each driving a loop of its own.
 static uv_once_t bare_worklet__platform_guard = UV_ONCE_INIT;
@@ -115,8 +111,6 @@ bare_worklet__on_thread(void *data) {
   err = uv_loop_init(&worklet->loop);
   assert(err == 0);
 
-  uv_mutex_lock(&bare_worklet__starting);
-
   const char *argv[] = {bare_worklet__bundle};
 
   bare_t *bare;
@@ -136,8 +130,6 @@ bare_worklet__on_thread(void *data) {
     err = bare_load(bare, bare_worklet__bundle, NULL, NULL);
     (void) err;
   }
-
-  uv_mutex_unlock(&bare_worklet__starting);
 
   err = bare_run(bare, UV_RUN_DEFAULT);
   assert(err == 0);
@@ -193,9 +185,6 @@ bare_worklet_init(const char *bundle) {
   signal(SIGPIPE, SIG_IGN);
 
   err = rlimit_set(rlimit_open_files, rlimit_infer);
-  assert(err == 0);
-
-  err = uv_mutex_init(&bare_worklet__starting);
   assert(err == 0);
 
   bare_worklet__bundle = strdup(bundle);
