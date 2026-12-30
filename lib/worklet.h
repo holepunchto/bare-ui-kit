@@ -39,8 +39,8 @@ bare_worklet_init(const char *bundle);
 // Start a worklet. `trigger` is published to the instance as
 // `bare.ios.worklet.v1` before its bundle loads, and `destroy` releases it
 // when the instance is torn down. `exit` is called with `data`. The handle
-// is the host's until `bare_worklet_destroy()`. Returns -1 when no thread
-// could start, in which case `trigger` was not taken and there is no handle.
+// is the host's until `bare_worklet_destroy()`. Returns a negative value on
+// failure, in which case `trigger` was not taken and there is no handle.
 int
 bare_worklet_start(void *trigger, bare_context_destroy_cb destroy, bare_worklet_exit_cb exit, void *data, bare_worklet_t **result);
 
