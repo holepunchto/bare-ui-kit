@@ -14,7 +14,7 @@ A host is the native code that starts a worklet. It hands the worklet a trigger,
 
 The runtime knows nothing about the trigger. It runs the instance, publishes the trigger to it, and tells the host when the instance exits.
 
-Every start runs a fresh Bare instance on a thread of its own. Instances share one JavaScript platform, so V8 starts only once per process. Starts are serialized within that process.
+Every start runs a fresh Bare instance on a thread of its own. Instances share one JavaScript platform, so V8 starts only once per process.
 
 A worklet does not talk to the running app.
 

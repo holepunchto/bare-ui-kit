@@ -13,8 +13,7 @@ extern "C" {
 // views. A host starts one, hands it a trigger and decides when it ends.
 //
 // Every start runs a fresh instance on a thread of its own, on the platform
-// of the process, which the first start creates. Starts are serialized within
-// the process.
+// of the process, which the first start creates.
 typedef struct bare_worklet_s bare_worklet_t;
 
 // Called once the instance has exited, on its own or after
