@@ -27,9 +27,20 @@ typedef struct bare_worklet_s bare_worklet_t;
 // bare_worklet_terminate().
 typedef void (*bare_worklet_exit_cb)(bare_worklet_t *worklet, void *data);
 
+// Trade speed for memory: V8 keeps less, and the libuv pool has one thread.
+// Before the first start.
+int
+bare_worklet_optimize_for_memory(bool enabled);
+
+// The memory limit of the JavaScript heap of each instance. By default it is
+// inferred from the memory of the device. Before the first start.
+int
+bare_worklet_memory_limit(size_t limit);
+
 // Start a worklet. trigger is published to the instance as
 // bare.ios.worklet.v1 before its bundle loads, and destroy releases it
-// when the instance is torn down. exit is called with data.
+// when the instance is torn down. exit is called with data. The handle is
+// the host's until bare_worklet_destroy().
 int
 bare_worklet_start(
   void *trigger,
@@ -42,9 +53,16 @@ bare_worklet_start(
 // Ask the instance to exit. Any thread.
 void
 bare_worklet_terminate(bare_worklet_t *worklet);
+
+// Give the handle back, once. Asks the instance to exit if it has not, and
+// never blocks. Any thread, exit included.
+void
+bare_worklet_destroy(bare_worklet_t *worklet);
 ```
 
-The runtime has no deadline and no notion of an answer. A host that owes its caller an answer gives it, then calls `bare_worklet_terminate()`. If the instance exits first, the host answers from `exit`.
+The runtime has no deadline and no notion of an answer. A host that owes its caller an answer gives it, then calls `bare_worklet_destroy()`. If the instance exits first, the host answers from `exit`.
+
+The instance is torn down, and the trigger destroyed, only after both `exit` and `bare_worklet_destroy()` have run, in either order. Until then the handle is valid from any thread, so a host needs no lock of its own to call `bare_worklet_terminate()`.
 
 ## Reaching JavaScript
 
@@ -100,6 +118,11 @@ The principal class is the host, and passes itself as the trigger:
 ```objc
 @implementation BareNotificationServiceExtension
 
++ (void)initialize {
+  bare_worklet_optimize_for_memory(true);
+  bare_worklet_memory_limit(24 * 1024 * 1024);
+}
+
 - (void)didReceiveNotificationRequest:(UNNotificationRequest *)request
                    withContentHandler:(void (^)(UNNotificationContent *))contentHandler {
   _request = request;
@@ -126,7 +149,7 @@ The principal class is the host, and passes itself as the trigger:
 
   _contentHandler(content);
 
-  bare_worklet_terminate(_worklet);
+  bare_worklet_destroy(_worklet);
 }
 
 @end
@@ -166,11 +189,13 @@ extension.on('serviceExtensionTimeWillExpire', () => {})
 
 The extension program reads `BareWorkletName` from its own `Info.plist` and loads `<name>.bundle` from the containing app. Worklet bundles are not copied into the `.appex`.
 
+It also reads `BareExtensionFramework`, the framework that holds the principal class, and loads it before the extension starts. The value is resolved through the runpath, such as `@rpath/<name>.framework/<name>`.
+
 The program uses the same JavaScript engine and exported symbols as the app runtime. Addons load from the containing app's `Frameworks` directory, so the extension ships no addon copies and cannot mix JavaScript engines.
 
 An extension shares files with its app through an app group. The worklet reaches it through a binding of `containerURLForSecurityApplicationGroupIdentifier:`; the runtime has no storage API of its own.
 
-The process uses a one-thread libuv pool and `optimize_for_memory`. Each instance starts with an 8 MiB JavaScript heap limit, which still needs validation against real extension memory use.
+The runtime sets no memory options of its own. The principal class sets them before its first start, as `+initialize` does above.
 
 ## Packaging with `bare-build`
 
