@@ -87,6 +87,7 @@ list(APPEND tests
   exit-before-destroy
   init
   start
+  start-concurrent
   terminate-before-load
   terminate-from-exit
   terminate-while-running
